@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { SWRConfig } from "swr";
 import { useRouter } from "next/navigation";
 import bs58 from "bs58";
-import { ArrowRight, Mail, Wallet as WalletIcon } from "lucide-react";
+import { ArrowRight, LogOut, Mail, Wallet as WalletIcon } from "lucide-react";
 import { ToastProvider, Sheet, useToast, Button, Spinner, cx } from "./ui";
 import { WalletProvider, useWalletBridge, type ConnectMethod, type WalletInfo } from "./wallet";
 import { shortAddr } from "@/lib/format";
@@ -23,7 +23,8 @@ type AuthCtx = {
   /** Ensures the user is connected + signed in. Resolves true when ready. */
   ensureAuth: () => Promise<boolean>;
   openConnect: () => void;
-  signOut: () => Promise<void>;
+  /** Asks the user to confirm, then ends the session and disconnects the wallet. */
+  signOut: () => void;
   refresh: () => void;
 };
 const AuthContext = createContext<AuthCtx | null>(null);
@@ -100,10 +101,19 @@ function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [me, open]);
 
-  const signOut = useCallback(async () => {
-    await api("/api/auth/logout");
-    await bridge.disconnect();
-    await mutate();
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const signOut = useCallback(() => setSignOutOpen(true), []);
+  const confirmSignOut = useCallback(async () => {
+    setSigningOut(true);
+    try {
+      await api("/api/auth/logout");
+      await bridge.disconnect();
+      await mutate();
+      setSignOutOpen(false);
+    } finally {
+      setSigningOut(false);
+    }
   }, [bridge, mutate]);
 
   const value = useMemo<AuthCtx>(
@@ -128,6 +138,26 @@ function AuthProvider({ children }: { children: ReactNode }) {
           finish(false);
         }}
       />
+      <Sheet open={signOutOpen} onClose={() => !signingOut && setSignOutOpen(false)}>
+        <div className="p-6 text-center">
+          <span className="mx-auto grid size-12 place-items-center rounded-full bg-bear-soft text-bear">
+            <LogOut className="size-5" />
+          </span>
+          <h2 className="mt-4 text-lg font-bold">Sign out of RIFT?</h2>
+          <p className="mt-1.5 text-sm text-muted">
+            {me ? <>You&apos;ll be signed out as <span className="font-semibold text-text">@{me.username}</span> and your wallet will be disconnected.</> : "Your wallet will be disconnected."}{" "}
+            Open positions stay on Phoenix.
+          </p>
+          <div className="mt-6 grid grid-cols-2 gap-2.5">
+            <Button variant="outline" disabled={signingOut} onClick={() => setSignOutOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="bear" loading={signingOut} onClick={() => void confirmSignOut()}>
+              Sign out
+            </Button>
+          </div>
+        </div>
+      </Sheet>
     </AuthContext.Provider>
   );
 }

@@ -154,7 +154,7 @@ function Sidebar() {
             <Link href="/settings" className="rounded-lg p-1.5 text-faint hover:text-text" aria-label="Settings">
               <Settings className="size-4" />
             </Link>
-            <button onClick={() => void signOut()} className="rounded-lg p-1.5 text-faint hover:text-text" aria-label="Sign out">
+            <button onClick={signOut} className="rounded-lg p-1.5 text-faint hover:text-text" aria-label="Sign out">
               <LogOut className="size-4" />
             </button>
           </div>
@@ -198,7 +198,7 @@ function BottomNav() {
   );
 }
 
-/** Desktop right rail: live market pulse + discovery. Real Phoenix data. */
+/** Desktop right rail: trending markets (biggest 24h movers) + top callers. Real Phoenix data. */
 function RightRail() {
   const { markets, loading } = usePerpMarkets();
   const movers = [...markets]
@@ -212,10 +212,8 @@ function RightRail() {
     <aside className="sticky top-0 hidden h-dvh w-[330px] shrink-0 space-y-4 overflow-y-auto border-l border-line-soft px-5 py-5 xl:block">
       <section className="rounded-card border border-line-soft bg-surface p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-bold">Market pulse</h3>
-          <span className="flex items-center gap-1.5 text-[11px] text-faint">
-            <span className="size-1.5 rounded-full bg-bull animate-pulse-dot" /> Phoenix live
-          </span>
+          <h3 className="font-bold">Trending</h3>
+          <span className="text-[11px] text-faint">24h change</span>
         </div>
         {loading && <div className="h-40 animate-pulse rounded-xl bg-surface-2" />}
         <div className="space-y-1">

@@ -3,13 +3,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import useSWR from "swr";
-import { KeyRound, LogOut, Shield, Sparkles } from "lucide-react";
+import { KeyRound, LogOut, Shield, Shuffle, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/shell";
 import { useAuth } from "@/components/providers";
 import { useWalletBridge } from "@/components/wallet";
 import { friendlyTxError } from "@/lib/client/tx";
 import { Avatar, Button, Empty, Field, Skeleton, cx, inputCls, useToast } from "@/components/ui";
 import { api } from "@/lib/client/api";
+import { BUILTIN_AVATAR_RE, randomAvatar } from "@/lib/avatars";
 import { shortAddr } from "@/lib/format";
 import type { Profile } from "@/lib/types";
 
@@ -102,8 +103,24 @@ function ProfileForm({ profile: p, welcome }: { profile: Profile; welcome: boole
         <Field label="Bio" hint={`${form.bio.length}/280`}>
           <textarea value={form.bio} onChange={set("bio")} maxLength={280} rows={3} className={cx(inputCls, "resize-none")} placeholder="Your style, your markets, your edge" />
         </Field>
-        <Field label="Avatar URL" hint="An https image link">
-          <input value={form.avatar_url} onChange={set("avatar_url")} className={inputCls} placeholder="https://…" />
+        <Field label="Avatar" hint="Shuffle for a built-in avatar, or paste an https image link">
+          <div className="flex gap-2">
+            <input
+              value={BUILTIN_AVATAR_RE.test(form.avatar_url) ? "" : form.avatar_url}
+              onChange={set("avatar_url")}
+              className={inputCls}
+              placeholder={BUILTIN_AVATAR_RE.test(form.avatar_url) ? "Using a built-in avatar" : "https://…"}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto shrink-0 rounded-xl"
+              onClick={() => setForm((f) => ({ ...f, avatar_url: randomAvatar(f.avatar_url) }))}
+              aria-label="Shuffle avatar"
+            >
+              <Shuffle className="size-4" />
+            </Button>
+          </div>
         </Field>
         <Field label="X handle">
           <input value={form.x_handle} onChange={set("x_handle")} maxLength={16} className={inputCls} placeholder="@handle" />
@@ -126,7 +143,7 @@ function ProfileForm({ profile: p, welcome }: { profile: Profile; welcome: boole
                 <KeyRound className="size-4" /> Export private key
               </Button>
             )}
-            <Button variant="danger" className="w-full" onClick={() => void signOut()}><LogOut className="size-4" /> Sign out</Button>
+            <Button variant="danger" className="w-full" onClick={signOut}><LogOut className="size-4" /> Sign out</Button>
           </div>
         )}
       </div>

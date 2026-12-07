@@ -42,21 +42,14 @@ export function Button({ variant = "secondary", size = "md", loading, className,
 }
 
 // --------------------------------------------------------------------------
-// Avatar: real image if provided, otherwise a deterministic gradient glyph.
+// Avatar: real image if provided, otherwise a flat initial.
 // --------------------------------------------------------------------------
-function hash(s: string) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
 export function Avatar({ src, name, size = 40, ring }: { src?: string | null; name: string; size?: number; ring?: "bull" | "bear" | "rift" | null }) {
-  const h = hash(name);
-  const a = h % 360;
-  const b = (a + 60 + (h % 90)) % 360;
   return (
     <span
       className={clsx(
-        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white/90",
+        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold",
+        !src && "bg-surface-3 text-muted",
         ring === "bull" && "ring-2 ring-bull/70 ring-offset-2 ring-offset-bg",
         ring === "bear" && "ring-2 ring-bear/70 ring-offset-2 ring-offset-bg",
         ring === "rift" && "ring-2 ring-rift/70 ring-offset-2 ring-offset-bg",
@@ -65,7 +58,6 @@ export function Avatar({ src, name, size = 40, ring }: { src?: string | null; na
         width: size,
         height: size,
         fontSize: size * 0.4,
-        background: src ? undefined : `linear-gradient(135deg, hsl(${a} 70% 55%), hsl(${b} 70% 35%))`,
       }}
     >
       {src ? (
@@ -80,6 +72,12 @@ export function Avatar({ src, name, size = 40, ring }: { src?: string | null; na
 
 export function Verified({ className }: { className?: string }) {
   return <BadgeCheck className={clsx("size-4 shrink-0 fill-rift text-bg", className)} aria-label="Verified" />;
+}
+
+function hash(s: string) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
 }
 
 export function MarketIcon({ src, symbol, size = 36 }: { src?: string | null; symbol: string; size?: number }) {

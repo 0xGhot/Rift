@@ -6,6 +6,7 @@ import { consumeNonce, createSession } from "@/lib/server/session";
 import { parseSignInMessage } from "@/lib/auth-message";
 import { sql } from "@/lib/server/db";
 import { serverEnv } from "@/lib/server/env";
+import { randomAvatar } from "@/lib/avatars";
 
 const Body = z.object({ wallet: z.string().min(32).max(44), message: z.string().max(1000), signature: z.string().max(200) });
 
@@ -28,9 +29,10 @@ export const POST = route(async (req: Request) => {
   const isAdmin = serverEnv.adminWallets().includes(wallet);
   const fallbackName = `rift_${wallet.slice(0, 6).replace(/[^a-zA-Z0-9]/g, "")}`;
   const rows = await sql<{ id: string; is_suspended: boolean }[]>`
-    insert into users (wallet_address, username, is_admin)
-    values (${wallet}, ${fallbackName}, ${isAdmin})
-    on conflict (wallet_address) do update set is_admin = users.is_admin or excluded.is_admin, updated_at = now()
+    insert into users (wallet_address, username, is_admin, avatar_url)
+    values (${wallet}, ${fallbackName}, ${isAdmin}, ${randomAvatar()})
+    on conflict (wallet_address) do update set is_admin = users.is_admin or excluded.is_admin,
+      avatar_url = coalesce(users.avatar_url, excluded.avatar_url), updated_at = now()
     returning id, is_suspended`;
   const user = rows[0];
   if (user.is_suspended) throw new HttpError(403, "This account is suspended.", "suspended");

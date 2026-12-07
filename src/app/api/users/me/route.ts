@@ -1,12 +1,17 @@
 import { z } from "zod";
 import { json, route, requireUser, parseBody, HttpError } from "@/lib/server/http";
 import { sql } from "@/lib/server/db";
+import { BUILTIN_AVATAR_RE } from "@/lib/avatars";
 
 const Body = z.object({
   username: z.string().regex(/^[a-zA-Z0-9_]{3,20}$/, "3–20 letters, numbers or underscores").optional(),
   display_name: z.string().trim().max(40).nullable().optional(),
   bio: z.string().trim().max(280).nullable().optional(),
-  avatar_url: z.string().url().max(500).regex(/^https:\/\//, "Must be an https link").nullable().optional().or(z.literal("")),
+  avatar_url: z
+    .union([z.string().url().max(500).regex(/^https:\/\//, "Must be an https link"), z.string().regex(BUILTIN_AVATAR_RE)])
+    .nullable()
+    .optional()
+    .or(z.literal("")),
   x_handle: z.string().regex(/^[A-Za-z0-9_]{1,15}$/, "Invalid X handle").nullable().optional().or(z.literal("")),
 });
 

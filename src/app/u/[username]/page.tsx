@@ -39,16 +39,13 @@ export default function ProfilePage() {
         <div className="space-y-3 p-4"><Skeleton className="h-20 w-20 rounded-full" /><Skeleton className="h-24" /></div>
       ) : (
         <>
-          <div className="relative">
-            <div className="h-24 bg-gradient-to-r from-rift/30 via-ice/10 to-transparent" />
-            <div className="-mt-10 flex items-end justify-between px-4">
-              <div className="rounded-full ring-4 ring-bg"><Avatar src={p.avatar_url} name={p.username} size={80} /></div>
-              {mine ? (
-                <Link href="/settings"><Button variant="outline" size="sm"><Settings className="size-4" /> Edit profile</Button></Link>
-              ) : (
-                <FollowButton username={p.username} following={p.viewer_follows} size="md" onChange={() => void mutate()} />
-              )}
-            </div>
+          <div className="flex items-end justify-between px-4 pt-4">
+            <Avatar src={p.avatar_url} name={p.username} size={80} />
+            {mine ? (
+              <Link href="/settings"><Button variant="outline" size="sm"><Settings className="size-4" /> Edit profile</Button></Link>
+            ) : (
+              <FollowButton username={p.username} following={p.viewer_follows} size="md" onChange={() => void mutate()} />
+            )}
           </div>
           <div className="px-4 pt-3">
             <div className="flex items-center gap-1.5">
@@ -82,10 +79,6 @@ export default function ProfilePage() {
 
           {s && (
             <div className="mx-4 mt-4 overflow-hidden rounded-3xl border border-line bg-surface">
-              <div className="flex items-center justify-between border-b border-line-soft px-4 py-2.5 text-[12px]">
-                <span className="font-semibold text-muted">Verified track record</span>
-                <span className="text-faint">Phoenix and World only, never self-reported</span>
-              </div>
               <div className="grid grid-cols-2 divide-x divide-line-soft sm:grid-cols-4">
                 <Metric k="Realized PnL" v={fmtUsd(s.realized_pnl, { sign: true, compact: true })} tone={pnlColor(s.realized_pnl)} />
                 <Metric k="Return on capital" v={fmtPct(s.return_on_collateral, { sign: true })} tone={pnlColor(s.return_on_collateral)} />
