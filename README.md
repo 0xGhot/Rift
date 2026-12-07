@@ -1,36 +1,92 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RIFT
 
-## Getting Started
+**Markets are better when opinions collide.**
 
-First, run the development server:
+RIFT is a social trading app on Solana. Traders post callouts, back them with real positions, and build a track record that is verified rather than self-reported. Followers can copy a call with one tap, and the person who made the call earns a share of the fee.
+
+- **Perpetuals** run on [Phoenix](https://phoenix.trade). Users open, copy and close isolated positions from their own Phoenix account.
+- **Prediction markets** run on [World](https://world.xyz). Users take Yes or No positions on World markets and share their calls.
+- **Non-custodial.** Users sign every transaction in their own wallet. RIFT never holds funds or keys.
+
+## What's built
+
+| Area | What it does |
+| --- | --- |
+| **Feed** | Callouts, Following and Best tabs. Filter by market type, direction and status. Infinite scroll, with a live "N new callouts" pill. |
+| **Callouts** | Four kinds: opinion, trade idea, verified position and prediction call. A trade idea is checked against the live Phoenix mark before it is accepted. A published thesis can't be edited; target, stop, notes and close are appended as timestamped updates. |
+| **Call ticket** | Every idea or position shows a stop → entry → target track with the live mark on it. It also shows estimated PnL, or the move since the call. Closed ideas are frozen at the mark when the author closed them. |
+| **Copy trading** | **Copy** opens the trade sheet prefilled with the caller's direction, leverage and TP/SL. The flow steps through register → deposit → sign → verify. A copy is attributed to its source callout. |
+| **Market pages** | Live Phoenix price, funding, open interest and volume. Includes the Rift meter (how RIFT traders are positioned), area and candle charts, an overlay of RIFT traders' entry/TP/SL levels and callout pins, price alerts and a watchlist. |
+| **Predictions** | World events by category, a probability chart, a "RIFT vs. market" split, rules and settlement sources, and a Yes/No buy flow submitted through World's Lander. |
+| **Portfolio** | Phoenix account value, deposit and withdraw, open positions with close, history with realized PnL, prediction positions, and creator rewards. |
+| **Leaderboard** | Realized PnL, return on capital, win rate and prediction accuracy over 24h, 7D, 30D or all time. Only trades verified on Phoenix and resolutions confirmed by World count. |
+| **Profiles** | Verified track record, follow, and tabs for callouts, open, closed and predictions. |
+| **Social** | Likes, reposts, threaded replies, views, reports and notifications. |
+| **Creator rewards** | When a copied trade executes, the caller accrues `CREATOR_REWARD_RATE` × the builder fee. Rewards move from pending → claimable → paid, with the on-chain payout signature recorded. Self-copies never count. |
+| **Admin** | Counts, provider health, failed transactions and the audit log. Moderation of reports, user verification and suspension, and reward payouts. Every admin action is audited. |
+
+### How "verified" works
+
+A position is verified only when RIFT has done all of the following:
+1. Confirmed the user's transaction on Solana.
+2. Checked that the user signed it and that it invoked the Phoenix program.
+3. Found the matching position through Phoenix's API.
+
+Realized PnL comes from Phoenix after fees and funding. Prediction results come only from World. Nothing a user types can change a track record.
+
+## Stack
+
+- Next.js 16 (App Router, Cache Components), React 19, TypeScript and Tailwind v4.
+- Postgres via Supabase. The server connects directly. RLS is enabled on every table with no policies, so the public API keys can't read anything.
+- [Privy](https://privy.io) for wallets. Solflare is the featured option (one tap on desktop, deep link into the Solflare app on phones); Phantom, Backpack, Jupiter and any detected Solana wallet also work. People without a wallet can sign up with email and get an embedded Solana wallet, which they can export from Settings.
+- Sign-In With Solana on top of Privy: whichever wallet connects signs a nonce message, and the server verifies it and sets an HTTP-only JWT session cookie. The server never relies on Privy's word for who the user is.
+- Phoenix perps REST API plus the `@ellipsis-labs/rise` SDK for deposits and withdrawals.
+- World metadata, order and Lander APIs.
+- TradingView lightweight-charts.
+
+## Local development
+
+Requirements: Node 20+, Docker, and the [Supabase CLI](https://supabase.com/docs/guides/cli).
 
 ```bash
+npm install
+cp .env.example .env.local        # then fill in SESSION_SECRET (openssl rand -base64 48)
+
+# Postgres only, on port 54322; migrations in supabase/migrations apply on first start
+supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+# DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Before you push, run `npx tsc --noEmit`, `npm run lint` and `npm run build`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+See [.env.example](.env.example) for every variable. The ones that matter:
 
-## Learn More
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | Use the Supabase transaction-pooler URI in production. |
+| `SESSION_SECRET` | yes | At least 32 characters. |
+| `NEXT_PUBLIC_PRIVY_APP_ID` | yes | From [dashboard.privy.io](https://dashboard.privy.io). Without it the app browses but nobody can sign in. |
+| `NEXT_PUBLIC_SOLANA_RPC_URL` / `SOLANA_RPC_URL` | yes | Use a dedicated mainnet RPC in production; the public endpoint rate-limits. |
+| `WORLD_API_KEY` | for predictions | Without it, prediction pages show a "coming online" state. |
+| `PHOENIX_BUILDER_AUTHORITY`, `PHOENIX_BUILDER_FEE_COLLECTOR_TRADER`, `PHOENIX_BUILDER_FEE_BPS` | for creator rewards | A Flight builder code from flight.phoenix.trade. Without it, trading works and copies are still tracked, but rewards don't accrue. |
+| `ADMIN_WALLETS` | optional | Comma-separated wallet addresses that get admin access. |
 
-To learn more about Next.js, take a look at the following resources:
+## Deploying (Vercel + Supabase)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Create a Supabase project, then run `supabase link` and `supabase db push` to apply the migrations.
+2. In the Privy dashboard, create an app, enable Solana wallets and Email login, and add your Vercel domain to Allowed origins.
+3. Import the repo into Vercel and set the environment variables above. Use the pooler URI for `DATABASE_URL`.
+4. Deploy. Phoenix needs no key; World needs `WORLD_API_KEY`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Known limitations
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Phoenix is mainnet-only** and not available to US persons or sanctioned jurisdictions; RIFT shows this in the UI. The trading flow is built against Phoenix's live API and the unsigned transactions build correctly, but it has not been run with real funds in this repo.
+- **World trading** is fully wired but needs an API key to run.
+- **Unrealized PnL** is estimated client-side from the live mark price and labelled "est."; realized PnL is exact.
+- **Rate limiting** is in-memory, so it applies per server instance. Use Redis or Upstash for multi-instance production.
+- **Price alerts** are device-local: they're stored in the browser and fire while RIFT is open.
+- **Prediction exits** (selling and redemption) happen on World; RIFT tracks the position and its resolution.
