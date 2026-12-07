@@ -46,18 +46,19 @@ Realized PnL comes from Phoenix after fees and funding. Prediction results come 
 
 ## Local development
 
-Requirements: Node 20+, Docker, and the [Supabase CLI](https://supabase.com/docs/guides/cli).
+Requirements: Node 20+ and a free [Supabase](https://supabase.com) project. No Docker needed.
+
+1. Create a Supabase project (a separate dev project keeps test data out of production).
+2. Apply the schema: open **SQL Editor** in the Supabase dashboard, paste [supabase/migrations/20261206000000_init.sql](supabase/migrations/20261206000000_init.sql) and run it. With the [Supabase CLI](https://supabase.com/docs/guides/cli) you can run `supabase link` then `supabase db push` instead.
+3. Copy the connection string from **Connect → Transaction pooler**.
 
 ```bash
 npm install
-cp .env.example .env.local        # then fill in SESSION_SECRET (openssl rand -base64 48)
-
-# Postgres only, on port 54322; migrations in supabase/migrations apply on first start
-supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-# DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
-
+cp .env.example .env.local   # set DATABASE_URL, SESSION_SECRET (openssl rand -base64 48), NEXT_PUBLIC_PRIVY_APP_ID
 npm run dev
 ```
+
+If you prefer a fully local database, any Postgres 15+ works: run the migration against it and point `DATABASE_URL` at it.
 
 Before you push, run `npx tsc --noEmit`, `npm run lint` and `npm run build`.
 
