@@ -392,7 +392,7 @@ export function PostCard({ post: initial, detail, onRemoved }: { post: FeedPost;
           )}
           {post.media_url && (
             <a href={post.media_url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} className="mt-3 block overflow-hidden rounded-2xl border border-line">
-              {/\.(png|jpe?g|gif|webp)(\?|$)/i.test(post.media_url) ? (
+              {/\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(post.media_url) ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={post.media_url} alt="Attached media" className="max-h-96 w-full object-cover" referrerPolicy="no-referrer" />
               ) : (

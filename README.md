@@ -58,6 +58,12 @@ cp .env.example .env.local   # set DATABASE_URL, SESSION_SECRET (openssl rand -b
 npm run dev
 ```
 
+### Demo data
+
+`npm run seed:demo` creates 20 demo traders with callouts, verified-looking trades, trade ideas, predictions, follows, likes and replies, so the feed and leaderboard aren't empty. Prices come from real Phoenix candles, and chart images are drawn into `public/feed/`. Rerunning it replaces the demo set. `npm run seed:demo -- --reset` removes it. Demo trades use made-up execution signatures, so reset before a real launch.
+
+Built-in avatars in `public/avatars/` are "Notionists" by Zoish via [DiceBear](https://www.dicebear.com/styles/notionists), CC0 1.0. New accounts get one at random.
+
 If you prefer a fully local database, any Postgres 15+ works: run the migration against it and point `DATABASE_URL` at it.
 
 Before you push, run `npx tsc --noEmit`, `npm run lint` and `npm run build`.
