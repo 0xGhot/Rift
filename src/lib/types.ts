@@ -158,4 +158,8 @@ export type NotificationDetail = {
   title?: string | null;
   outcome?: string | null;
   result?: string | null;
+  reward_kind?: "creator" | "tail_rebate" | "referral" | null;
+  amount?: number | null;
+  roi?: number | null;
+  trader?: string | null;
 };

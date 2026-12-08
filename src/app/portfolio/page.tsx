@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { useSolana } from "@/components/wallet";
-import { ArrowDownToLine, ArrowUpFromLine, ExternalLink, Gift, Pencil, Wallet } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Copy, ExternalLink, Gift, Pencil, RotateCcw, UserPlus, Wallet, Zap } from "lucide-react";
 import { PageHeader, useAccount } from "@/components/shell";
 import { FundsSheet } from "@/components/funds";
 import { ProtectionSheet } from "@/components/tpsl-sheet";
@@ -16,6 +16,7 @@ import { signAndSend, friendlyTxError, fromBase64, toBase64 } from "@/lib/client
 import { useMarks } from "@/lib/client/hooks";
 import { estPnl, fmtPct, fmtPrice, fmtUsd, pnlColor, solscanTx, timeAgo } from "@/lib/format";
 import type { Trade } from "@/lib/types";
+import { REWARDS } from "@/lib/rewards";
 import type { SerializedIx } from "@/lib/phoenix/types";
 import type { PredictionPosition } from "@/lib/predictions/types";
 
@@ -376,53 +377,156 @@ function History() {
   );
 }
 
-type RewardRow = { id: string; post_id: string | null; eligible_platform_fee: number; reward_rate: number; reward_amount: number; status: string; created_at: string; payout_signature: string | null; follower: string };
+type RewardRow = {
+  id: string;
+  kind: "creator" | "tail_rebate" | "referral";
+  status: "accruing" | "pending" | "claimable" | "paid" | "void";
+  amount: number;
+  share: number;
+  roi: number | null;
+  eligible_fee: number;
+  note: string | null;
+  post_id: string | null;
+  created_at: string;
+  claimable_at: string | null;
+  payout_signature: string | null;
+  trader: string;
+  market: string;
+  direction: "long" | "short";
+  leverage: number | null;
+};
+
+const STATUS: Record<RewardRow["status"], { label: string; tone: "bull" | "bear" | "rift" | "neutral" | "warn" }> = {
+  accruing: { label: "In progress", tone: "neutral" },
+  pending: { label: "On hold", tone: "warn" },
+  claimable: { label: "Claimable", tone: "rift" },
+  paid: { label: "Paid", tone: "bull" },
+  void: { label: "No reward", tone: "neutral" },
+};
 
 function Rewards() {
+  const toast = useToast();
   const { data, error, isLoading } = useSWR<{
-    summary: { total: number; pending: number; claimable: number; paid: number };
+    summary: { total: number; pending: number; claimable: number; paid: number; accruing: number; from_plays: number; from_cashback: number; from_referrals: number };
     history: RewardRow[];
-    program: { active: boolean; builderFeeBps: number; creatorRate: number };
+    referral: { code: string; invited: number; trading: number };
+    program: { active: boolean; builderFeeBps: number };
   }>("/api/rewards");
   if (error) return <ErrorState message={(error as Error).message} />;
   if (isLoading || !data) return <div className="p-4"><Skeleton className="h-40" /></div>;
-  const { summary, history, program } = data;
+  const { summary, history, referral, program } = data;
+  const link = typeof location !== "undefined" ? `${location.origin}/?ref=${referral.code}` : "";
   return (
     <div className="space-y-4 p-4">
       <div className="rounded-3xl border border-line bg-surface p-5">
-        <div className="flex items-center gap-2 text-[13px] text-muted"><Gift className="size-4 text-rift" /> Creator rewards</div>
-        <div className="num mt-1 text-[32px] font-bold">{fmtUsd(summary.total)}</div>
+        <div className="flex items-center gap-2 text-[13px] text-muted"><Gift className="size-4 text-rift" /> Plays rewards earned</div>
+        <div className="num mt-1 text-[32px] font-bold">{fmtUsd(summary.total, { decimals: summary.total < 10 ? 4 : 2 })}</div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-[12px]">
-          <Cell k="Pending" v={fmtUsd(summary.pending)} />
-          <Cell k="Claimable" v={fmtUsd(summary.claimable)} />
-          <Cell k="Paid" v={fmtUsd(summary.paid)} />
+          <Cell k="On hold" v={fmtUsd(summary.pending, { decimals: 4 })} />
+          <Cell k="Claimable" v={fmtUsd(summary.claimable, { decimals: 4 })} />
+          <Cell k="Paid" v={fmtUsd(summary.paid, { decimals: 4 })} />
         </div>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line-soft pt-3 text-[12px] text-faint">
+          <span>Plays <span className="num text-text">{fmtUsd(summary.from_plays, { decimals: 4 })}</span></span>
+          <span>Cashback <span className="num text-text">{fmtUsd(summary.from_cashback, { decimals: 4 })}</span></span>
+          <span>Referrals <span className="num text-text">{fmtUsd(summary.from_referrals, { decimals: 4 })}</span></span>
+          {summary.accruing > 0 && <span>{summary.accruing} copy{summary.accruing === 1 ? "" : "s"} still open</span>}
+        </div>
+        <p className="mt-3 text-[12px] text-faint">Rewards settle when the trade closes, wait {REWARDS.holdDays} days, then are paid in USDC to your wallet weekly.</p>
       </div>
-      <div className="rounded-2xl border border-line-soft bg-surface p-4 text-[13px] leading-relaxed text-muted">
-        {program.active ? (
-          <>Earn <b className="text-text">{Math.round(program.creatorRate * 100)}%</b> of RIFT&apos;s fee whenever someone copies your play. Paid on-chain.</>
-        ) : (
-          <>Rewards start once RIFT&apos;s builder code is live. Copies are already being tracked.</>
-        )}
+
+      <div className="rounded-2xl border border-line-soft bg-surface p-4">
+        <div className="text-[14px] font-bold">How it works</div>
+        {!program.active && <p className="mt-1 text-[12px] text-warn">Rewards start once RIFT&apos;s builder fee is live. Copies and invites already count.</p>}
+        <div className="mt-3 space-y-2.5 text-[13px]">
+          <HowRow icon={<Zap className="size-3.5 fill-current" />} tone="bg-bull text-[#04140d]" title="Someone copies your play">
+            You earn {pct(REWARDS.baseCreatorShare)}–{pct(REWARDS.maxCreatorShare)} of RIFT&apos;s fee on their trade, more the better it does. A copy that makes 100%+ on margin pays the full {pct(REWARDS.maxCreatorShare)}.
+          </HowRow>
+          <HowRow icon={<RotateCcw className="size-3.5" />} tone="bg-surface-3 text-text" title="Your copy closes at a loss">
+            You get {pct(REWARDS.tailRebateShare)} of the fee back. The caller earns nothing on it.
+          </HowRow>
+          <HowRow icon={<UserPlus className="size-3.5" />} tone="bg-rift text-white" title="Invite traders">
+            {pct(REWARDS.referralShare)} of RIFT&apos;s fee on every trade they make for {REWARDS.referralMonths} months.
+          </HowRow>
+        </div>
+        <p className="mt-3 text-[11px] text-faint">Copies count when held over 2 minutes with at least ${REWARDS.minNotionalUsd} size.</p>
       </div>
+
+      <div className="rounded-2xl border border-line-soft bg-surface p-4">
+        <div className="flex items-baseline justify-between">
+          <span className="text-[14px] font-bold">Your invite link</span>
+          <span className="text-[12px] text-faint"><span className="num text-text">{referral.invited}</span> joined · <span className="num text-text">{referral.trading}</span> trading</span>
+        </div>
+        <button
+          onClick={async () => {
+            await navigator.clipboard.writeText(link);
+            toast({ tone: "info", text: "Invite link copied" });
+          }}
+          className="mt-2 flex w-full items-center gap-2 rounded-xl bg-surface-2 px-3 py-2.5 text-left text-[13px] hover:bg-surface-3"
+        >
+          <span className="num min-w-0 flex-1 truncate text-muted">{link.replace(/^https?:\/\//, "")}</span>
+          <Copy className="size-4 shrink-0 text-rift" />
+        </button>
+      </div>
+
       {history.length ? (
         <div className="divide-y divide-line-soft rounded-2xl border border-line-soft">
           {history.map((r) => (
-            <div key={r.id} className="flex items-center justify-between px-4 py-3 text-[13px]">
-              <div>
-                <div className="font-semibold">@{r.follower} copied {r.post_id ? <Link href={`/post/${r.post_id}`} className="text-rift hover:underline">your play</Link> : "your play"}</div>
-                <div className="text-[12px] text-faint">{timeAgo(r.created_at)} · fee <span className="num">{fmtUsd(r.eligible_platform_fee, { decimals: 4 })}</span></div>
-              </div>
-              <div className="text-right">
-                <div className="num font-bold text-bull">+{fmtUsd(r.reward_amount, { decimals: 4 })}</div>
-                <Chip tone={r.status === "paid" ? "bull" : r.status === "claimable" ? "rift" : r.status === "void" ? "bear" : "neutral"}>{r.status}</Chip>
-              </div>
-            </div>
+            <RewardItem key={r.id} r={r} />
           ))}
         </div>
       ) : (
-        <Empty title="No rewards yet" body="Post verified plays. Copies earn you rewards." />
+        <Empty title="No rewards yet" body="Post plays people want to copy, or share your invite link." />
       )}
+    </div>
+  );
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+function HowRow({ icon, tone, title, children }: { icon: ReactNode; tone: string; title: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <span className={cx("mt-0.5 grid size-6 shrink-0 place-items-center rounded-full", tone)}>{icon}</span>
+      <div>
+        <div className="font-semibold">{title}</div>
+        <div className="text-muted">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function RewardItem({ r }: { r: RewardRow }) {
+  const pos = `${r.market} ${r.leverage ? `${Math.round(r.leverage)}x ` : ""}${r.direction}`;
+  const roi = r.roi != null ? <span className={cx("num", pnlColor(r.roi))}>{fmtPct(r.roi, { sign: true })}</span> : null;
+  const title =
+    r.kind === "creator" ? (
+      <>@{r.trader} copied {r.post_id ? <Link href={`/post/${r.post_id}`} className="text-rift hover:underline">your play</Link> : "your play"}: {pos}</>
+    ) : r.kind === "tail_rebate" ? (
+      <>Cashback on your {pos} copy</>
+    ) : (
+      <>Referral: @{r.trader} traded {pos}</>
+    );
+  const st = STATUS[r.status];
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-3 text-[13px]">
+      <div className="min-w-0">
+        <div className="font-semibold">{title}</div>
+        <div className="text-[12px] text-faint">
+          {timeAgo(r.created_at)}
+          {r.status === "accruing" ? " · settles when it closes" : <> · closed {roi}{r.share > 0 && <> · {pct(r.share)} of <span className="num">{fmtUsd(r.eligible_fee, { decimals: 4 })}</span> fee</>}</>}
+          {r.note && ` · ${r.note}`}
+          {r.status === "pending" && r.claimable_at && ` · claimable ${new Date(r.claimable_at).toLocaleDateString()}`}
+        </div>
+      </div>
+      <div className="shrink-0 text-right">
+        <div className={cx("num font-bold", r.amount > 0 ? "text-bull" : "text-faint")}>{r.status === "accruing" ? "…" : `+${fmtUsd(r.amount, { decimals: 4 })}`}</div>
+        {r.payout_signature ? (
+          <a href={solscanTx(r.payout_signature)} target="_blank" rel="noreferrer"><Chip tone="bull">Paid</Chip></a>
+        ) : (
+          <Chip tone={st.tone}>{st.label}</Chip>
+        )}
+      </div>
     </div>
   );
 }

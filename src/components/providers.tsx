@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SWRConfig } from "swr";
 import { useRouter } from "next/navigation";
 import bs58 from "bs58";
@@ -27,6 +27,17 @@ type AuthCtx = {
   signOut: () => void;
   refresh: () => void;
 };
+const REF_KEY = "rift:ref";
+const REF_TTL_MS = 30 * 86_400_000;
+function storedRef(): string | undefined {
+  try {
+    const v = JSON.parse(localStorage.getItem(REF_KEY) || "null") as { code: string; at: number } | null;
+    return v && Date.now() - v.at < REF_TTL_MS ? v.code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const AuthContext = createContext<AuthCtx | null>(null);
 export function useAuth() {
   const c = useContext(AuthContext);
@@ -43,6 +54,14 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState<string | null>(null);
   const pending = useRef<((ok: boolean) => void) | null>(null);
 
+  // Remember an invite link (?ref=code) until this device signs up; the first invite wins.
+  useEffect(() => {
+    const ref = new URLSearchParams(location.search).get("ref");
+    if (ref && /^[a-z0-9]{4,16}$/i.test(ref) && !storedRef()) {
+      localStorage.setItem(REF_KEY, JSON.stringify({ code: ref.toLowerCase(), at: Date.now() }));
+    }
+  }, []);
+
   const finish = (ok: boolean) => {
     pending.current?.(ok);
     pending.current = null;
@@ -54,7 +73,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const { message } = await api<{ message: string }>("/api/auth/nonce", "POST", { wallet: address });
         const sig = await bridge.signMessage(address, new TextEncoder().encode(message));
-        await api("/api/auth/verify", "POST", { wallet: address, message, signature: bs58.encode(sig) });
+        await api("/api/auth/verify", "POST", { wallet: address, message, signature: bs58.encode(sig), ref: storedRef() });
         const fresh = await mutate();
         setConnectOpen(false);
         finish(true);

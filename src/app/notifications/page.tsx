@@ -85,8 +85,17 @@ function render(n: NotificationItem, logo: (s: string | null | undefined) => str
       return { lead: actorLead, href: `${postHref}#reply`, badge: badge(MessageCircle, RIFT), title: <>{who} replied to your comment</>, sub: excerpt };
     case "new_callout":
       return { lead: actorLead, href: postHref, badge: badge(Megaphone, WARN), title: <>{who} posted a new play{on}</>, sub: excerpt };
-    case "reward":
-      return { lead: <div className="grid size-10 place-items-center rounded-full bg-surface-2"><Gift className="size-5 text-warn" /></div>, href: "/portfolio?tab=rewards", badge: badge(Gift, WARN), title: <>Creator reward updated</> };
+    case "reward": {
+      const lead = d.market ? <MarketIcon src={logo(d.market)} symbol={d.market} size={40} /> : <div className="grid size-10 place-items-center rounded-full bg-surface-2"><Gift className="size-5 text-warn" /></div>;
+      const amt = <b className="num text-bull">{fmtUsd(d.amount ?? 0, { decimals: 4 })}</b>;
+      const roi = d.roi != null ? <span className={d.roi >= 0 ? "text-bull" : "text-bear"}>{fmtPct(d.roi, { sign: true })}</span> : null;
+      const base = { lead, href: "/portfolio?tab=rewards", badge: badge(Gift, WARN) };
+      if (d.status === "paid") return { ...base, badge: badge(Gift, BULL), title: <>RIFT paid out your claimable rewards</> };
+      if (d.reward_kind === "creator") return { ...base, title: <>You earned {amt} from @{d.trader}&apos;s copy of your {d.market} play</>, sub: <span className="num">Their {positionLabel(d)} closed {roi}</span> };
+      if (d.reward_kind === "tail_rebate") return { ...base, title: <>{amt} cashback on your {d.market} copy</>, sub: <span className="num">Your {positionLabel(d)} closed {roi}</span> };
+      if (d.reward_kind === "referral") return { ...base, title: <>You earned {amt} from @{d.trader}&apos;s {d.market} trade</>, sub: <>Referral reward</> };
+      return { ...base, title: <>Plays reward updated</> };
+    }
     case "prediction_resolved": {
       const won = d.result != null && d.result === d.outcome;
       return {

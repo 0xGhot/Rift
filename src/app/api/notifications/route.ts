@@ -33,6 +33,11 @@ export const GET = route(async () => {
           select json_build_object('title', pr.market_title, 'outcome', pr.selected_outcome, 'result', pr.resolved_outcome,
             'post_id', pr.post_id)
           from predictions pr where pr.post_id = r.ref or pr.id = r.ref limit 1)
+        when n.type = 'reward' then (
+          select json_build_object('reward_kind', rw.kind, 'amount', rw.amount, 'status', rw.status, 'roi', rw.roi,
+            'market', t.market_id, 'direction', t.direction, 'leverage', t.leverage, 'trader', tu.username, 'post_id', rw.post_id)
+          from rewards rw join trades t on t.id = rw.trade_id join users tu on tu.id = rw.trader_id
+          where rw.id = r.ref)
         when n.type in ('like', 'comment', 'reply', 'repost', 'new_callout') then (
           select json_build_object('market', p.market_id, 'excerpt', left(p.content, 140), 'post_id', p.id)
           from posts p where p.id = r.ref)

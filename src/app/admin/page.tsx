@@ -155,31 +155,67 @@ function Users() {
 }
 
 function Rewards() {
-  const { data, error, mutate } = useSWR<{ rewards: { id: string; creator: string; follower: string; reward_amount: number; eligible_platform_fee: number; status: string; created_at: string; payout_signature: string | null }[] }>("/api/admin/rewards");
+  const { data, error, mutate } = useSWR<{
+    payouts: { user_id: string; username: string; wallet_address: string; amount: number; rewards: number }[];
+    recent: { id: string; kind: string; status: string; amount: number; eligible_fee: number; roi: number | null; note: string | null; created_at: string; payout_signature: string | null; recipient: string; trader: string; market: string }[];
+  }>("/api/admin/rewards");
   const { busy, run } = useAction();
   const [sig, setSig] = useState<Record<string, string>>({});
   if (error) return <ErrorState message={(error as Error).message} />;
   if (!data) return <div className="p-4"><Skeleton className="h-24" /></div>;
-  if (!data.rewards.length) return <Empty title="No creator rewards yet" />;
   return (
-    <div className="divide-y divide-line-soft">
-      {data.rewards.map((r) => (
-        <div key={r.id} className="space-y-2 p-4 text-[13px]">
-          <div className="flex items-center justify-between">
-            <span>@{r.creator} ← @{r.follower} · <span className="num font-semibold">{fmtUsd(r.reward_amount, { decimals: 4 })}</span> <span className="text-faint">of {fmtUsd(r.eligible_platform_fee, { decimals: 4 })} fee</span></span>
-            <Chip tone={r.status === "paid" ? "bull" : r.status === "void" ? "bear" : r.status === "claimable" ? "rift" : "neutral"}>{r.status}</Chip>
+    <div className="space-y-5 p-4">
+      <section>
+        <h3 className="mb-1 font-bold">Payout queue</h3>
+        <p className="mb-3 text-[12px] text-faint">Send each user one USDC transfer from the builder fee wallet, then record its signature.</p>
+        {!data.payouts.length ? (
+          <p className="text-[13px] text-muted">Nothing claimable.</p>
+        ) : (
+          <div className="divide-y divide-line-soft rounded-2xl border border-line-soft">
+            {data.payouts.map((p) => (
+              <div key={p.user_id} className="space-y-2 p-3 text-[13px]">
+                <div className="flex items-center justify-between">
+                  <span>@{p.username} <span className="num text-faint">{shortAddr(p.wallet_address, 6)}</span></span>
+                  <span className="num font-bold">{fmtUsd(p.amount, { decimals: 4 })} <span className="font-normal text-faint">· {p.rewards}</span></span>
+                </div>
+                <div className="flex gap-2">
+                  <input value={sig[p.user_id] ?? ""} onChange={(e) => setSig((x) => ({ ...x, [p.user_id]: e.target.value }))} placeholder="Payout tx signature" className={cx(inputCls, "h-9 flex-1 py-1 text-[12px]")} />
+                  <Button size="sm" variant="primary" disabled={!sig[p.user_id]} loading={busy === p.user_id} onClick={() => void run(p.user_id, "/api/admin/rewards", { action: "pay", userId: p.user_id, payoutSignature: sig[p.user_id] }, mutate)}>Mark paid</Button>
+                </div>
+              </div>
+            ))}
           </div>
-          {r.status !== "paid" && r.status !== "void" && (
-            <div className="flex flex-wrap items-center gap-2">
-              {r.status === "pending" && <Button size="sm" variant="outline" loading={busy === r.id + "c"} onClick={() => void run(r.id + "c", "/api/admin/rewards", { rewardId: r.id, status: "claimable" }, mutate)}>Mark claimable</Button>}
-              <input value={sig[r.id] ?? ""} onChange={(e) => setSig((s) => ({ ...s, [r.id]: e.target.value }))} placeholder="Payout tx signature" className={cx(inputCls, "h-9 flex-1 py-1 text-[12px]")} />
-              <Button size="sm" variant="primary" disabled={!sig[r.id]} loading={busy === r.id + "p"} onClick={() => void run(r.id + "p", "/api/admin/rewards", { rewardId: r.id, status: "paid", payoutSignature: sig[r.id] }, mutate)}>Mark paid</Button>
-              <Button size="sm" variant="danger" loading={busy === r.id + "x"} onClick={() => void run(r.id + "x", "/api/admin/rewards", { rewardId: r.id, status: "void" }, mutate)}>Void</Button>
-            </div>
-          )}
-          {r.payout_signature && <a href={solscanTx(r.payout_signature)} target="_blank" rel="noreferrer" className="num text-[12px] text-rift">{shortAddr(r.payout_signature, 8)}</a>}
-        </div>
-      ))}
+        )}
+      </section>
+      <section>
+        <h3 className="mb-3 font-bold">Recent rewards</h3>
+        {!data.recent.length ? (
+          <Empty title="No rewards yet" />
+        ) : (
+          <div className="divide-y divide-line-soft rounded-2xl border border-line-soft">
+            {data.recent.map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-3 p-3 text-[13px]">
+                <div className="min-w-0">
+                  <div>@{r.recipient} · {r.kind.replace("_", " ")} · @{r.trader} {r.market}</div>
+                  <div className="text-[12px] text-faint">
+                    {timeAgo(r.created_at)} · fee <span className="num">{fmtUsd(r.eligible_fee, { decimals: 4 })}</span>
+                    {r.roi != null && <> · ROI <span className="num">{(r.roi * 100).toFixed(1)}%</span></>}
+                    {r.note && ` · ${r.note}`}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="num font-semibold">{fmtUsd(r.amount, { decimals: 4 })}</span>
+                  <Chip tone={r.status === "paid" ? "bull" : r.status === "void" ? "bear" : r.status === "claimable" ? "rift" : "neutral"}>{r.status}</Chip>
+                  {r.status !== "paid" && r.status !== "void" && (
+                    <Button size="sm" variant="danger" loading={busy === r.id} onClick={() => void run(r.id, "/api/admin/rewards", { action: "void", rewardId: r.id }, mutate)}>Void</Button>
+                  )}
+                  {r.payout_signature && <a href={solscanTx(r.payout_signature)} target="_blank" rel="noreferrer" className="text-[12px] text-rift">tx</a>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

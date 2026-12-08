@@ -4,6 +4,7 @@ import { sql } from "./db";
 import { serverEnv } from "./env";
 import { HttpError } from "./http";
 import { notify } from "./posts";
+import { accrueOnOpen, settleOnClose } from "./rewards";
 import { getDayMarks, getPositions, getPerpMarket, PHOENIX_PROGRAM_ID } from "@/lib/phoenix/server";
 import type { PhoenixPositionSummary } from "@/lib/phoenix/types";
 import { rpc, verifyTransaction } from "@/lib/solana/verify";
@@ -126,28 +127,19 @@ export async function confirmOpen(user: { id: string; wallet_address: string }, 
     thesisId = rows[0]?.id ?? null;
   }
 
+  // Builder fee RIFT charges on this order (0 until the builder code is configured).
+  const bps = serverEnv.phoenixBuilderAuthority() ? serverEnv.phoenixBuilderFeeBps() : 0;
   const tradeId = await sql.begin(async (tx) => {
     const [t] = await tx<{ id: string }[]>`
       insert into trades (user_id, post_id, thesis_id, copied_from_post_id, market_id, direction, execution_id,
         provider_position_id, subaccount_index, position_size, size_base, collateral, leverage, entry_price,
-        take_profit, stop_loss, risk_pct, status, opened_at)
+        take_profit, stop_loss, risk_pct, builder_fee_bps, status, opened_at)
       values (${user.id}, ${thesisId ? (intent.postId ?? null) : null}, ${thesisId}, ${copiedFrom?.id ?? null}, ${market.symbol}, ${intent.direction}, ${signature},
         ${pos?.positionId ?? null}, ${pos?.subaccountIndex ?? null}, ${notional}, ${size}, ${intent.collateral}, ${intent.leverage}, ${entry},
-        ${intent.takeProfit ?? null}, ${intent.stopLoss ?? null}, ${riskPct}, 'open', ${openedAt})
+        ${intent.takeProfit ?? null}, ${intent.stopLoss ?? null}, ${riskPct}, ${bps}, 'open', ${openedAt})
       returning id`;
 
-    // Creator attribution: only for verified copies of someone else's callout, only when RIFT charges a builder fee.
-    const bps = serverEnv.phoenixBuilderAuthority() ? serverEnv.phoenixBuilderFeeBps() : 0;
-    if (copiedFrom && copiedFrom.user_id !== user.id && bps > 0) {
-      const fee = (notional * bps) / 10_000;
-      const rate = serverEnv.creatorRewardRate();
-      await tx`
-        insert into creator_rewards (creator_id, follower_id, post_id, thesis_id, trade_id, execution_id,
-          eligible_platform_fee, reward_rate, reward_amount, status)
-        values (${copiedFrom.user_id}, ${user.id}, ${copiedFrom.id}, ${copiedFrom.thesis_id}, ${t.id}, ${signature},
-          ${fee}, ${rate}, ${fee * rate}, 'pending')
-        on conflict do nothing`;
-    }
+    await accrueOnOpen(tx, { tradeId: t.id, traderId: user.id, bps, openNotional: notional, copiedFrom });
     return t.id;
   });
 
@@ -214,6 +206,7 @@ export async function syncUserTrades(userId: string, wallet: string, attempts = 
       // Another request may have closed it first; only the one that did notifies.
       if (!updated.length) continue;
       closedIds.push(t.id);
+      await settleOnClose(t.id, c).catch((e) => console.error("[rift] reward settlement failed", t.id, e));
       if (c.closeReason && NOTIFY_REASONS.has(c.closeReason)) await notify(userId, null, "position_event", t.id);
     }
     if (closedIds.length || i === attempts - 1) break;
