@@ -9,7 +9,7 @@
  * Everything else in the app talks to `useWalletBridge()` / `useSolana()`, never to Privy directly.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { PrivyProvider, useConnectWallet, useLogin, usePrivy, type User } from "@privy-io/react-auth";
+import { PrivyProvider, useConnectWallet, useLogin, useLoginWithEmail, usePrivy, type User } from "@privy-io/react-auth";
 import {
   toSolanaWalletConnectors,
   useCreateWallet,
@@ -51,6 +51,10 @@ type Bridge = {
   solflareInstalled: boolean;
   /** Opens Privy for the chosen method. Resolves with the wallet address, or null if the user backed out. */
   connect: (method: ConnectMethod) => Promise<string | null>;
+  /** Emails a one-time sign-in code, for RIFT's own email form (no Privy window). */
+  sendEmailCode: (email: string) => Promise<void>;
+  /** Checks the emailed code. Resolves with the user's embedded Solana wallet (created on first sign-in), or null if it failed. */
+  verifyEmailCode: (code: string) => Promise<string | null>;
   isEmbedded: (address: string) => boolean;
   signMessage: (address: string, message: Uint8Array) => Promise<Uint8Array>;
   signTransaction: (address: string, tx: Uint8Array) => Promise<Uint8Array>;
@@ -66,6 +70,8 @@ const OFFLINE: Bridge = {
   solflareIcon: null,
   solflareInstalled: false,
   connect: notConfigured,
+  sendEmailCode: notConfigured,
+  verifyEmailCode: notConfigured,
   isEmbedded: () => false,
   signMessage: notConfigured,
   signTransaction: notConfigured,
@@ -107,18 +113,18 @@ function PrivyBridge({ children }: { children: ReactNode }) {
     onSuccess: ({ wallet }) => settle(wallet.address),
     onError: () => settle(null),
   });
-  const { login } = useLogin({
-    onComplete: async ({ user: u }) => {
-      const existing = embeddedSolanaAddresses(u)[0];
-      if (existing) return settle(existing);
-      try {
-        settle((await createWallet()).wallet.address);
-      } catch {
-        settle(null);
-      }
-    },
-    onError: () => settle(null),
-  });
+  // Email sign-in (Privy's window or RIFT's own form) ends with the user's embedded Solana wallet.
+  const onEmailLogin = async ({ user: u }: { user: User }) => {
+    const existing = embeddedSolanaAddresses(u)[0];
+    if (existing) return settle(existing);
+    try {
+      settle((await createWallet()).wallet.address);
+    } catch {
+      settle(null);
+    }
+  };
+  const { login } = useLogin({ onComplete: onEmailLogin, onError: () => settle(null) });
+  const { sendCode, loginWithCode } = useLoginWithEmail({ onComplete: onEmailLogin, onError: () => settle(null) });
 
   const embedded = useMemo(() => new Set(embeddedSolanaAddresses(user)), [user]);
 
@@ -159,6 +165,21 @@ function PrivyBridge({ children }: { children: ReactNode }) {
               ...(method === "solflare" ? { walletList: ["solflare"] } : {}),
             });
           }
+        });
+      },
+      sendEmailCode: async (email) => {
+        // A previous Privy session (another email) would block a fresh code.
+        if (authenticated) await logout().catch(() => {});
+        await sendCode({ email });
+      },
+      verifyEmailCode: (code) => {
+        settle(null);
+        return new Promise<string | null>((resolve, reject) => {
+          pending.current = resolve;
+          loginWithCode({ code }).catch((e: unknown) => {
+            pending.current = null;
+            reject(e instanceof Error ? e : new Error("That code didn't work. Check it and try again."));
+          });
         });
       },
       isEmbedded: (address) => embedded.has(address),

@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { SWRConfig } from "swr";
 import { useRouter } from "next/navigation";
 import bs58 from "bs58";
-import { ArrowRight, LogOut, Mail, Wallet as WalletIcon } from "lucide-react";
+import { ArrowRight, LogOut, Mail, Wallet as WalletIcon, X } from "lucide-react";
 import { ToastProvider, Sheet, useToast, Button, Spinner, cx } from "./ui";
 import { WalletProvider, useWalletBridge, type ConnectMethod, type WalletInfo } from "./wallet";
 import { shortAddr } from "@/lib/format";
@@ -83,6 +83,26 @@ function AuthProvider({ children }: { children: ReactNode }) {
     [bridge, signInWith, toast],
   );
 
+  const sendEmailCode = useCallback((email: string) => bridge.sendEmailCode(email), [bridge]);
+  const verifyEmailCode = useCallback(
+    async (code: string) => {
+      setBusy("Checking your code…");
+      let address: string | null;
+      try {
+        address = await bridge.verifyEmailCode(code);
+      } catch (e) {
+        setBusy(null);
+        throw e;
+      }
+      if (!address) {
+        setBusy(null);
+        throw new Error("That code didn't work. Check it and try again.");
+      }
+      await signInWith(address);
+    },
+    [bridge, signInWith],
+  );
+
   const open = useCallback(() => {
     if (!bridge.configured) {
       toast({ tone: "error", text: "Sign-in isn't configured on this deployment yet." });
@@ -132,6 +152,8 @@ function AuthProvider({ children }: { children: ReactNode }) {
         solflareInstalled={bridge.solflareInstalled}
         onChoose={(m) => void choose(m)}
         onContinue={(a) => void signInWith(a)}
+        onSendCode={sendEmailCode}
+        onVerifyCode={verifyEmailCode}
         onClose={() => {
           setConnectOpen(false);
           setBusy(null);
@@ -162,16 +184,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function ConnectSheet({
-  open,
-  busy,
-  connected,
-  solflareIcon,
-  solflareInstalled,
-  onChoose,
-  onContinue,
-  onClose,
-}: {
+function ConnectSheet(props: {
   open: boolean;
   busy: string | null;
   connected: WalletInfo[];
@@ -179,100 +192,249 @@ function ConnectSheet({
   solflareInstalled: boolean;
   onChoose: (m: ConnectMethod) => void;
   onContinue: (address: string) => void;
+  onSendCode: (email: string) => Promise<void>;
+  onVerifyCode: (code: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const disabled = Boolean(busy);
   return (
-    <Sheet open={open} onClose={onClose} title="Sign in to RIFT">
-      <div className="space-y-3 px-5 pb-6 pt-2">
-        <p className="text-sm text-muted">Your keys stay in your wallet. Signing in is a free message signature, never a transaction.</p>
+    <Sheet open={props.open} onClose={props.onClose}>
+      <ConnectCard {...props} />
+    </Sheet>
+  );
+}
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function ConnectCard({
+  busy,
+  connected,
+  solflareIcon,
+  solflareInstalled,
+  onChoose,
+  onContinue,
+  onSendCode,
+  onVerifyCode,
+  onClose,
+}: Parameters<typeof ConnectSheet>[0]) {
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [sending, setSending] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const disabled = Boolean(busy) || sending;
+  const emailOk = EMAIL_RE.test(email.trim());
+
+  async function sendCode() {
+    if (!emailOk) return setErr("Enter a valid email address.");
+    setErr(null);
+    setSending(true);
+    try {
+      await onSendCode(email.trim());
+      setCode("");
+      setStep("code");
+    } catch (e) {
+      setErr((e as Error).message || "We couldn't send a code. Try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function verify() {
+    setErr(null);
+    try {
+      await onVerifyCode(code.trim());
+    } catch (e) {
+      setErr((e as Error).message || "That code didn't work. Check it and try again.");
+    }
+  }
+
+  return (
+    <div className="relative overflow-hidden px-6 pb-6 pt-9 text-center sm:px-7">
+      {/* Brand glow behind the mark. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(55%_100%_at_50%_0%,rgba(143,123,255,0.26),rgba(124,196,255,0.06)_55%,transparent_80%)]" />
+      <button onClick={onClose} className="absolute right-4 top-4 rounded-full p-1.5 text-muted transition hover:bg-surface-2 hover:text-text" aria-label="Close">
+        <X className="size-4" />
+      </button>
+
+      <div className="relative mx-auto grid size-14 place-items-center rounded-2xl border border-line bg-bg shadow-[0_0_44px_-8px_rgba(143,123,255,0.7)]">
+        <svg viewBox="0 0 32 32" className="size-8" aria-hidden>
+          <defs>
+            <linearGradient id="connect-rg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#8f7bff" />
+              <stop offset="1" stopColor="#7cc4ff" />
+            </linearGradient>
+          </defs>
+          <path d="M6 4h9l-4 12 5 12H6z" fill="#f3f4f6" />
+          <path d="M18 4h8v24h-6l-4-12z" fill="url(#connect-rg)" />
+        </svg>
+      </div>
+      <h2 className="relative mt-5 text-xl font-bold tracking-tight">Connect to RIFT</h2>
+      <p className="relative mx-auto mt-2 max-w-[19rem] text-[14px] leading-relaxed text-muted">
+        Post calls, copy traders and trade perps and predictions from your own Solana wallet.
+      </p>
+
+      <div className="relative mt-6 space-y-3 text-left">
         {connected.length > 0 && (
-          <div className="space-y-2">
+          <>
             {connected.map((w) => (
               <button
                 key={w.address}
                 onClick={() => onContinue(w.address)}
                 disabled={disabled}
-                className="flex w-full items-center gap-3 rounded-2xl border border-rift/40 bg-rift-soft px-4 py-3 text-left transition hover:border-rift disabled:opacity-60"
+                className="flex w-full items-center gap-3 rounded-2xl border border-rift/45 bg-rift-soft px-3.5 py-3 text-left transition hover:border-rift disabled:opacity-60"
               >
                 <WalletTile icon={w.icon} embedded={w.embedded} />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Continue as {shortAddr(w.address)}</span>
+                  <span className="block text-[14px] font-semibold">Continue as {shortAddr(w.address)}</span>
                   <span className="block text-xs text-muted">{w.name} · connected</span>
                 </span>
                 <ArrowRight className="size-4 text-rift" />
               </button>
             ))}
-            <Divider label="or use another" />
-          </div>
+            <Divider label="or" />
+          </>
         )}
 
+        {step === "email" ? (
+          <form
+            className="space-y-2.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendCode();
+            }}
+          >
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setErr(null);
+              }}
+              placeholder="you@email.com"
+              disabled={disabled}
+              className="h-12 w-full rounded-xl border border-rift/40 bg-surface-2 px-4 text-[15px] text-text outline-none transition placeholder:text-faint focus:border-rift focus:shadow-[0_0_0_3px_rgba(143,123,255,0.16)] disabled:opacity-60"
+            />
+            <BrandButton type="submit" disabled={disabled} loading={sending}>
+              Continue with email
+            </BrandButton>
+          </form>
+        ) : (
+          <form
+            className="space-y-2.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void verify();
+            }}
+          >
+            <p className="text-center text-[13px] text-muted">
+              Enter the 6-digit code we sent to <span className="font-semibold text-text">{email.trim()}</span>
+            </p>
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              maxLength={6}
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value.replace(/\D/g, ""));
+                setErr(null);
+              }}
+              placeholder="000000"
+              disabled={disabled}
+              className="h-12 w-full rounded-xl border border-rift/40 bg-surface-2 px-4 text-center font-mono text-xl tracking-[0.5em] text-text outline-none transition placeholder:text-faint focus:border-rift focus:shadow-[0_0_0_3px_rgba(143,123,255,0.16)] disabled:opacity-60"
+            />
+            <BrandButton type="submit" disabled={disabled || code.length !== 6} loading={Boolean(busy)}>
+              Verify and sign in
+            </BrandButton>
+            <div className="flex justify-between text-[12px]">
+              <button type="button" disabled={disabled} onClick={() => { setStep("email"); setErr(null); }} className="text-muted hover:text-text disabled:opacity-60">
+                Use a different email
+              </button>
+              <button type="button" disabled={disabled} onClick={() => void sendCode()} className="font-semibold text-rift hover:brightness-110 disabled:opacity-60">
+                Resend code
+              </button>
+            </div>
+          </form>
+        )}
+        {err && <p className="text-center text-[13px] text-bear">{err}</p>}
+
+        <Divider label="or" />
+
         {/* Solflare is the featured path: one tap on desktop, deep link into the Solflare app on phones. */}
-        <button
+        <WalletRow
           onClick={() => onChoose("solflare")}
           disabled={disabled}
-          className="group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-[#fc7c3d]/45 bg-gradient-to-r from-[#fc7c3d]/16 via-[#ffd23f]/8 to-transparent px-4 py-3.5 text-left transition hover:border-[#fc7c3d] disabled:opacity-60"
-        >
-          {solflareIcon ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={solflareIcon} alt="" className="size-10 rounded-xl" />
-          ) : (
-            <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#ffd23f] to-[#fc7c3d] text-lg font-black text-black">S</span>
-          )}
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2 font-semibold">
-              Solflare <span className="rounded-full bg-[#fc7c3d]/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#ffb27a]">Recommended</span>
-            </span>
-            <span className="block text-xs text-muted">{solflareInstalled ? "Detected in this browser" : "Browser extension or the Solflare app"}</span>
-          </span>
-          <ArrowRight className="size-4 text-[#ffb27a] transition group-hover:translate-x-0.5" />
-        </button>
-
-        <MethodButton
+          icon={
+            solflareIcon ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={solflareIcon} alt="" className="size-9 rounded-xl" />
+            ) : (
+              <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#ffd23f] to-[#fc7c3d] text-base font-black text-black">S</span>
+            )
+          }
+          title={
+            <>
+              Solflare <span className="ml-1.5 rounded-full bg-rift-soft px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-rift">Recommended</span>
+            </>
+          }
+          subtitle={solflareInstalled ? "Detected in this browser" : "Browser extension or the Solflare app"}
+        />
+        <WalletRow
           onClick={() => onChoose("wallet")}
           disabled={disabled}
-          icon={<WalletIcon className="size-5" />}
-          title="Another Solana wallet"
+          icon={
+            <span className="grid size-9 place-items-center rounded-xl bg-surface-3 text-rift">
+              <WalletIcon className="size-[18px]" />
+            </span>
+          }
+          title="Solana wallet"
           subtitle="Phantom, Backpack, Jupiter and more"
         />
 
-        <Divider label="new to Solana?" />
-
-        <MethodButton
-          onClick={() => onChoose("email")}
-          disabled={disabled}
-          icon={<Mail className="size-5" />}
-          title="Continue with email"
-          subtitle="We create a Solana wallet for you. No extension needed."
-        />
-
-        <div className={cx("flex min-h-5 items-center gap-2 text-sm text-muted transition-opacity", busy ? "opacity-100" : "opacity-0")} aria-live="polite">
+        <div className={cx("flex items-center justify-center gap-2 text-[13px] text-muted transition-opacity", busy ? "min-h-5 opacity-100" : "h-0 opacity-0")} aria-live="polite">
           {busy && (
             <>
               <Spinner className="size-4" /> {busy}
             </>
           )}
         </div>
-        <p className="text-center text-[11px] text-faint">Wallet connection secured by Privy</p>
       </div>
-    </Sheet>
+
+      <p className="relative mt-5 font-mono text-[11px] uppercase tracking-[0.22em] text-faint">Secured by Privy</p>
+    </div>
   );
 }
 
-function MethodButton({ onClick, disabled, icon, title, subtitle }: { onClick: () => void; disabled: boolean; icon: ReactNode; title: string; subtitle: string }) {
+function BrandButton({ children, loading, className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean }) {
+  return (
+    <button
+      {...rest}
+      disabled={rest.disabled || loading}
+      className={cx(
+        "flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rift to-[#a493ff] font-mono text-[13px] font-semibold uppercase tracking-[0.14em] text-white shadow-[0_8px_28px_-10px_rgba(143,123,255,0.85)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-45 disabled:active:scale-100",
+        className,
+      )}
+    >
+      {loading && <Spinner className="size-4 text-white" />}
+      {children}
+    </button>
+  );
+}
+
+function WalletRow({ onClick, disabled, icon, title, subtitle }: { onClick: () => void; disabled: boolean; icon: ReactNode; title: ReactNode; subtitle: string }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-left transition hover:border-rift/50 disabled:opacity-60"
+      className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface-2/70 px-3.5 py-3 text-left transition hover:border-rift/50 hover:bg-surface-2 disabled:opacity-60"
     >
-      <span className="grid size-10 place-items-center rounded-xl bg-surface-3 text-muted">{icon}</span>
+      {icon}
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{title}</span>
-        <span className="block text-xs text-muted">{subtitle}</span>
+        <span className="block text-[14px] font-semibold">{title}</span>
+        <span className="block truncate text-xs text-muted">{subtitle}</span>
       </span>
-      <ArrowRight className="size-4 text-faint" />
+      <ArrowRight className="size-4 text-faint transition group-hover:translate-x-0.5 group-hover:text-text" />
     </button>
   );
 }
@@ -280,18 +442,18 @@ function MethodButton({ onClick, disabled, icon, title, subtitle }: { onClick: (
 function WalletTile({ icon, embedded }: { icon: string | null; embedded: boolean }) {
   if (icon) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={icon} alt="" className="size-10 rounded-xl" />;
+    return <img src={icon} alt="" className="size-9 rounded-xl" />;
   }
   return (
-    <span className="grid size-10 place-items-center rounded-xl bg-surface-3 text-rift">
-      {embedded ? <Mail className="size-5" /> : <WalletIcon className="size-5" />}
+    <span className="grid size-9 place-items-center rounded-xl bg-surface-3 text-rift">
+      {embedded ? <Mail className="size-[18px]" /> : <WalletIcon className="size-[18px]" />}
     </span>
   );
 }
 
 function Divider({ label }: { label: string }) {
   return (
-    <div className="flex items-center gap-3 py-1 text-[11px] uppercase tracking-wider text-faint">
+    <div className="flex items-center gap-3 py-0.5 font-mono text-[11px] uppercase tracking-[0.2em] text-faint">
       <span className="h-px flex-1 bg-line" />
       {label}
       <span className="h-px flex-1 bg-line" />
