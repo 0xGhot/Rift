@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import useSWR, { mutate as globalMutate } from "swr";
 import { useSolana } from "./wallet";
-import { Check, ChevronDown, Copy, ExternalLink, Loader2, Share2, ShieldCheck, X } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, Loader2, Share2, X } from "lucide-react";
 import { useSheets, type TradeRequest } from "./providers";
 import { useAccount } from "./shell";
 import { usePhoenixActions } from "./funds";
@@ -153,7 +153,7 @@ function TradeFlow({ req, onClose }: { req: TradeRequest; onClose: () => void })
       }
       if (res.status !== "verified") {
         setStep("verify", "error");
-        setExecErr("Your transaction confirmed on Solana, but Phoenix hasn't indexed the position yet. It will appear in Portfolio shortly.");
+        setExecErr("Confirmed on Solana. It'll show in Portfolio once Phoenix catches up.");
         setResult({ signature, tradeId: null });
         return;
       }
@@ -197,11 +197,11 @@ function TradeFlow({ req, onClose }: { req: TradeRequest; onClose: () => void })
       </div>
 
       {req.copyFrom && phase !== "done" && (
-        <div className="mx-5 mb-3 flex items-center gap-2.5 rounded-2xl border border-rift/25 bg-rift-soft px-3 py-2.5 text-[13px]">
-          <Copy className="size-4 text-rift" />
+        <div className="mx-5 mb-3 flex items-center gap-2.5 rounded-2xl bg-surface-2 px-3 py-2.5 text-[13px]">
+          <Copy className="size-4 text-muted" />
           <Avatar src={req.copyFrom.author.avatar_url} name={req.copyFrom.author.username} size={20} />
-          <span className="flex-1">
-            Copying <b>@{req.copyFrom.author.username}</b>&apos;s call. Your wallet, your size, your risk.
+          <span className="flex-1 text-muted">
+            Copying <b className="text-text">@{req.copyFrom.author.username}</b>
           </span>
         </div>
       )}
@@ -253,9 +253,7 @@ function TradeFlow({ req, onClose }: { req: TradeRequest; onClose: () => void })
               ))}
             </div>
             {acct && needsDeposit > 0 && c > 0 && !formError && (
-              <p className="mt-2 text-[12px] text-muted">
-                {fmtUsd(needsDeposit)} will be deposited from your wallet to Phoenix first.
-              </p>
+              <p className="mt-2 text-[12px] text-muted">Deposits {fmtUsd(needsDeposit)} to Phoenix first.</p>
             )}
           </div>
 
@@ -282,7 +280,7 @@ function TradeFlow({ req, onClose }: { req: TradeRequest; onClose: () => void })
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 rounded-2xl border border-line-soft bg-surface-2/60 p-3.5 text-[13px]">
+          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-surface-2 p-3.5 text-[13px]">
             <Row label="Position size" value={c ? fmtUsd(notional) : "—"} />
             <Row label="Est. taker fee" value={c && estFee != null ? fmtUsd(estFee, { decimals: 2 }) : "—"} />
             <Row label="Size" value={c && mark ? `${(notional / mark).toPrecision(4)} ${req.symbol}` : "—"} />
@@ -312,32 +310,31 @@ function TradeFlow({ req, onClose }: { req: TradeRequest; onClose: () => void })
 
       {phase === "review" && (
         <div className="space-y-4 px-5 pb-6">
-          <div className={cx("rounded-2xl border p-4", direction === "long" ? "border-bull/25 bg-bull-soft" : "border-bear/25 bg-bear-soft")}>
-            <div className="text-[13px] text-muted">You&apos;re opening</div>
-            <div className="mt-1 text-2xl font-bold capitalize">
-              {leverage}x {direction} {req.symbol}
+          <div className="rounded-2xl bg-surface-2 p-4">
+            <div className="text-2xl font-bold capitalize">
+              <span className={direction === "long" ? "text-bull" : "text-bear"}>
+                {direction} {leverage}x
+              </span>{" "}
+              {req.symbol}
             </div>
-            <div className="num mt-1 text-muted">
-              {fmtUsd(c)} collateral → {fmtUsd(quote?.notionalUsd ?? notional)} position
+            <div className="num mt-1 text-[14px] text-muted">
+              {fmtUsd(c)} margin · {fmtUsd(quote?.notionalUsd ?? notional)} position
             </div>
           </div>
-          <div className="space-y-2.5 rounded-2xl border border-line-soft p-4 text-[14px]">
-            <Line label="Est. entry (mark)" value={fmtPrice(quote?.markPrice ?? mark)} />
+          <div className="space-y-2.5 px-1 text-[14px]">
+            <Line label="Entry (est.)" value={fmtPrice(quote?.markPrice ?? mark)} />
             <Line
-              label="Est. liquidation"
-              value={quote ? (quote.estimatedLiquidationPrice ? fmtPrice(quote.estimatedLiquidationPrice) : "Not provided") : needsDeposit > 0 ? "After deposit" : "…"}
+              label="Liquidation (est.)"
+              value={quote ? fmtPrice(quote.estimatedLiquidationPrice) : needsDeposit > 0 ? "After deposit" : "…"}
             />
-            <Line label="Est. fees" value={fmtUsd(quote?.estimatedFeeUsd ?? estFee, { decimals: 2 })} />
+            <Line label="Fees (est.)" value={fmtUsd(quote?.estimatedFeeUsd ?? estFee, { decimals: 2 })} />
             {tpN != null && <Line label="Take-profit" value={fmtPrice(tpN)} />}
             {slN != null && <Line label="Stop-loss" value={fmtPrice(slN)} />}
             {needsDeposit > 0 && <Line label="Deposit first" value={fmtUsd(Math.ceil(needsDeposit * 100) / 100)} />}
-            {!acct?.registered && <Line label="One-time" value="Create Phoenix account" />}
+            {!acct?.registered && <Line label="One-time setup" value="Phoenix account" />}
           </div>
           {quoteErr && <p className="text-[13px] text-bear">{quoteErr}</p>}
-          <p className="flex gap-2 text-[12px] text-faint">
-            <ShieldCheck className="size-4 shrink-0 text-rift" />
-            Executes as a market order on Phoenix. Final price may differ slightly from the estimate. Nothing happens until you approve in your wallet.
-          </p>
+          <p className="text-center text-[12px] text-faint">Market order on Phoenix. Fill may differ slightly.</p>
           <div className="flex gap-3">
             <Button variant="outline" size="lg" className="flex-1" onClick={() => setPhase("form")}>
               Back
@@ -369,10 +366,13 @@ function TradeFlow({ req, onClose }: { req: TradeRequest; onClose: () => void })
               </li>
             ))}
           </ol>
-          {execErr && <p className="rounded-xl bg-bear-soft p-3 text-[13px] text-text">{execErr}</p>}
+          {execErr && <p className="rounded-xl bg-surface-2 p-3 text-[13px] text-bear">{execErr}</p>}
           {phase === "done" && result && (
-            <div className="rounded-2xl border border-bull/30 bg-bull-soft p-4 text-center animate-rise">
-              <div className="text-lg font-bold">Position open and verified</div>
+            <div className="rounded-2xl bg-surface-2 p-4 text-center animate-rise">
+              <div className="mx-auto mb-2 grid size-10 place-items-center rounded-full bg-bull text-[#04140d]">
+                <Check className="size-5" />
+              </div>
+              <div className="text-lg font-bold">Position open</div>
               <a href={solscanTx(result.signature)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[13px] text-muted hover:text-text">
                 View transaction <ExternalLink className="size-3" />
               </a>

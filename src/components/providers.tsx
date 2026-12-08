@@ -247,13 +247,11 @@ function ConnectCard({
 
   return (
     <div className="relative overflow-hidden px-6 pb-6 pt-9 text-center sm:px-7">
-      {/* Brand glow behind the mark. */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(55%_100%_at_50%_0%,rgba(143,123,255,0.26),rgba(124,196,255,0.06)_55%,transparent_80%)]" />
       <button onClick={onClose} className="absolute right-4 top-4 rounded-full p-1.5 text-muted transition hover:bg-surface-2 hover:text-text" aria-label="Close">
         <X className="size-4" />
       </button>
 
-      <div className="relative mx-auto grid size-14 place-items-center rounded-2xl border border-line bg-bg shadow-[0_0_44px_-8px_rgba(143,123,255,0.7)]">
+      <div className="relative mx-auto grid size-14 place-items-center rounded-2xl border border-line bg-bg">
         <svg viewBox="0 0 32 32" className="size-8" aria-hidden>
           <defs>
             <linearGradient id="connect-rg" x1="0" y1="0" x2="1" y2="1">
@@ -267,7 +265,7 @@ function ConnectCard({
       </div>
       <h2 className="relative mt-5 text-xl font-bold tracking-tight">Connect to RIFT</h2>
       <p className="relative mx-auto mt-2 max-w-[19rem] text-[14px] leading-relaxed text-muted">
-        Post calls, copy traders and trade perps and predictions from your own Solana wallet.
+        Trade, post plays and copy traders from your own wallet.
       </p>
 
       <div className="relative mt-6 space-y-3 text-left">
@@ -278,7 +276,7 @@ function ConnectCard({
                 key={w.address}
                 onClick={() => onContinue(w.address)}
                 disabled={disabled}
-                className="flex w-full items-center gap-3 rounded-2xl border border-rift/45 bg-rift-soft px-3.5 py-3 text-left transition hover:border-rift disabled:opacity-60"
+                className="flex w-full items-center gap-3 rounded-2xl border border-rift/45 bg-surface-2 px-3.5 py-3 text-left transition hover:border-rift disabled:opacity-60"
               >
                 <WalletTile icon={w.icon} embedded={w.embedded} />
                 <span className="min-w-0 flex-1">
@@ -406,7 +404,7 @@ function BrandButton({ children, loading, className, ...rest }: React.ButtonHTML
       {...rest}
       disabled={rest.disabled || loading}
       className={cx(
-        "flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rift to-[#a493ff] font-mono text-[13px] font-semibold uppercase tracking-[0.14em] text-white shadow-[0_8px_28px_-10px_rgba(143,123,255,0.85)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-45 disabled:active:scale-100",
+        "flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-rift font-mono text-[13px] font-semibold uppercase tracking-[0.14em] text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-45 disabled:active:scale-100",
         className,
       )}
     >

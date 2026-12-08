@@ -26,7 +26,7 @@ export function RiftMeter({ long, short, labels = ["Long", "Short"], compactView
           <span className="text-bull">
             {labels[0]} <span className="num">{total ? Math.round(pct * 100) : 0}%</span>
           </span>
-          <span className="text-faint">{total ? `${total} open call${total === 1 ? "" : "s"}` : "No open calls yet"}</span>
+          <span className="text-faint">{total ? `${total} open play${total === 1 ? "" : "s"}` : "No open plays yet"}</span>
           <span className="text-bear">
             <span className="num">{total ? 100 - Math.round(pct * 100) : 0}%</span> {labels[1]}
           </span>
@@ -112,10 +112,7 @@ export function CallTicket({ thesis, trade, symbol }: { thesis: Thesis | null; t
     <Link
       href={`/m/${symbol}`}
       onClick={(e) => e.stopPropagation()}
-      className={cx(
-        "ticket mt-3 block rounded-2xl border bg-surface p-3.5 transition hover:bg-surface-2",
-        direction === "long" ? "border-bull/15" : "border-bear/15",
-      )}
+      className="ticket mt-3 block rounded-2xl border border-line bg-surface p-3.5 transition hover:bg-surface-2"
       style={{ ["--notch-y" as string]: "38px" }}
     >
       <div className="flex items-center gap-3">
@@ -130,8 +127,8 @@ export function CallTicket({ thesis, trade, symbol }: { thesis: Thesis | null; t
           </div>
           <div className="mt-0.5 flex items-center gap-1.5 text-[12px]">
             {trade ? (
-              <span className="flex items-center gap-1 text-rift">
-                <CheckCircle2 className="size-3.5" /> Verified on Phoenix
+              <span className="flex items-center gap-1 whitespace-nowrap text-rift" title="Verified on Phoenix">
+                <CheckCircle2 className="size-3.5" /> Verified
               </span>
             ) : (
               <span className="whitespace-nowrap text-faint">Idea · unverified</span>
@@ -140,8 +137,8 @@ export function CallTicket({ thesis, trade, symbol }: { thesis: Thesis | null; t
           </div>
         </div>
         {trade ? (
-          <div className="flex gap-5 text-right">
-            <div>
+          <div className="flex shrink-0 gap-4 text-right">
+            <div className="hidden min-[440px]:block">
               <div className="text-[11px] text-faint">Position</div>
               <div className="num font-semibold">{fmtUsd(trade.position_size, { compact: true })}</div>
             </div>
@@ -153,7 +150,7 @@ export function CallTicket({ thesis, trade, symbol }: { thesis: Thesis | null; t
           </div>
         ) : (
           <div className="text-right">
-            <div className="text-[11px] text-faint">{thesis?.status === "closed" ? "At close" : "Since call"}</div>
+            <div className="text-[11px] text-faint">{thesis?.status === "closed" ? "At close" : "Since posted"}</div>
             <div className={cx("num font-semibold", pnlColor(thesisMove))}>{fmtPct(thesisMove, { sign: true })}</div>
           </div>
         )}
@@ -162,7 +159,7 @@ export function CallTicket({ thesis, trade, symbol }: { thesis: Thesis | null; t
       {!latestStop && !latestTarget && (
         <div className="num mt-2.5 flex justify-between text-[12px] text-muted">
           <span>Entry {fmtPrice(trade?.entry_price ?? thesisRef)}</span>
-          <span>Now {fmtPrice(open ? mark : (trade?.exit_price ?? mark))}</span>
+          <span>{open ? "Now" : "Exit"} {fmtPrice(open ? mark : (trade?.exit_price ?? thesis?.close_price ?? null))}</span>
         </div>
       )}
     </Link>

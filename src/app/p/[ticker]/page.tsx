@@ -129,7 +129,7 @@ export default function PredictionPage() {
 
           <Tabs className="mt-4" value={tab} onChange={setTab} items={[{ value: "callouts", label: "Plays" }, { value: "rules", label: "Rules" }]} />
           {tab === "callouts" ? (
-            <Feed key={feedQuery} query={feedQuery} empty={<Empty title="No calls on this market yet" body="Take a side and explain why." />} />
+            <Feed key={feedQuery} query={feedQuery} empty={<Empty title="No plays on this market yet" body="Take a side and explain why." />} />
           ) : (
             <div className="space-y-4 p-4 text-[14px] leading-relaxed text-muted">
               {m.rules.length ? m.rules.map((r, i) => <p key={i}>{r}</p>) : <p>Rules are not available for this market.</p>}
@@ -177,10 +177,10 @@ function StatusChip({ m }: { m: PredictionMarket }) {
 
 function Outcome({ label, price, tone }: { label: string; price: number | null; tone: "bull" | "bear" }) {
   return (
-    <div className={cx("rounded-2xl border p-3", tone === "bull" ? "border-bull/25 bg-bull-soft" : "border-bear/25 bg-bear-soft")}>
+    <div className="rounded-2xl border border-line bg-surface-2 p-3">
       <div className="truncate text-[13px] font-semibold">{label}</div>
       <div className={cx("num mt-1 text-2xl font-bold", tone === "bull" ? "text-bull" : "text-bear")}>{price != null ? `${Math.round(price * 100)}¢` : "—"}</div>
-      <div className="text-[11px] text-faint">{price != null && price > 0 ? `pays ${fmtUsd(1 / price, { decimals: 2 })} per $1 if right` : "no quote"}</div>
+      <div className="text-[11px] text-faint">{price != null && price > 0 ? `$1 pays ${fmtUsd(1 / price, { decimals: 2 })}` : "No quote"}</div>
     </div>
   );
 }

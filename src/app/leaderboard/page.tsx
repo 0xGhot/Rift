@@ -13,10 +13,10 @@ import type { LeaderRow } from "@/lib/server/stats-types";
 type Window = "24h" | "7d" | "30d" | "all";
 type Metric = "pnl" | "roi" | "winrate" | "predictions";
 const METRIC_COPY: Record<Metric, string> = {
-  pnl: "Realized PnL (after fees and funding) from positions RIFT verified on Phoenix and that closed in this window.",
-  roi: "Realized PnL divided by collateral committed, for closed verified positions in this window.",
+  pnl: "Realized PnL on verified, closed positions, after fees and funding.",
+  roi: "Realized PnL as a share of collateral, on verified closed positions.",
   winrate: "Share of closed verified positions that finished in profit.",
-  predictions: "Share of prediction calls that resolved in the caller's favor. Results come from each market's resolution source, via Jupiter.",
+  predictions: "Share of resolved prediction plays that called it right.",
 };
 
 export default function LeaderboardPage() {
@@ -48,7 +48,7 @@ export default function LeaderboardPage() {
       </div>
 
       {me && (
-        <div className="mx-4 mb-2 flex items-center gap-3 rounded-2xl border border-rift/25 bg-rift-soft p-3">
+        <div className="mx-4 mb-2 flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
           <Avatar src={me.avatar_url} name={me.username} size={36} />
           <div className="flex-1">
             <div className="font-semibold">{me.username}</div>
@@ -74,7 +74,7 @@ export default function LeaderboardPage() {
             </div>
             <div className="mt-1 flex items-center gap-1">
               {metric === "predictions" ? (
-                <span className="text-[12px] text-faint">{r.prediction_calls} resolved calls</span>
+                <span className="text-[12px] text-faint">{r.prediction_calls} resolved</span>
               ) : (
                 <>
                   {r.markets.slice(0, 3).map((s) => (

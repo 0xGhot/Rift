@@ -117,11 +117,11 @@ function PredictFlow({ req, onClose }: { req: PredictRequest; onClose: () => voi
 
       {done ? (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-bull/30 bg-bull-soft p-4 text-center animate-rise">
+          <div className="rounded-2xl bg-surface-2 p-4 text-center animate-rise">
             <div className="text-lg font-bold">
               You bought {outcome === "yes" ? m?.yesLabel || "Yes" : m?.noLabel || "No"}
             </div>
-            <p className="mt-1 text-[13px] text-muted">Your order is on-chain. It fills in a few seconds and shows up in Portfolio.</p>
+            <p className="mt-1 text-[13px] text-muted">Fills in a few seconds. Track it in Portfolio.</p>
             <a href={solscanTx(done.signature)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[13px] text-muted hover:text-text">
               View transaction <ExternalLink className="size-3" />
             </a>

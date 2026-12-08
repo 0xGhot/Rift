@@ -187,7 +187,7 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
                 <NumIn label="Stop" value={stop} set={setStop} placeholder="stop-loss" />
                 <NumIn label="Leverage" value={lev} set={setLev} placeholder="e.g. 5" />
               </div>
-              <p className="text-[12px] text-faint">Published levels are timestamped and can&apos;t be silently edited. Later changes show as public updates.</p>
+              <p className="text-[12px] text-faint">Levels are timestamped. Later changes show as public updates.</p>
             </>
           )}
         </div>
@@ -219,7 +219,7 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
             ))
           ) : (
             <p className="rounded-2xl border border-line bg-surface-2 p-4 text-sm text-muted">
-              No unshared verified positions. Open a trade on any market and share it from the confirmation screen.
+              No unshared positions. Open a trade, then share it from there.
             </p>
           )}
         </div>

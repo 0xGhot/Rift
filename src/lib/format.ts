@@ -1,9 +1,11 @@
 export function fmtUsd(n: number | null | undefined, opts: { compact?: boolean; sign?: boolean; decimals?: number } = {}) {
   if (n == null || !Number.isFinite(n)) return "—";
-  const sign = opts.sign ? (n > 0 ? "+" : n < 0 ? "−" : "") : n < 0 ? "−" : "";
   const abs = Math.abs(n);
-  if (opts.compact && abs >= 1000) return `${sign}$${compact(abs)}`;
   const decimals = opts.decimals ?? (abs >= 1000 ? 0 : 2);
+  // No sign on amounts that round to zero ("−$0.00" reads as a loss).
+  if (abs < 0.5 * 10 ** -decimals) n = 0;
+  const sign = opts.sign ? (n > 0 ? "+" : n < 0 ? "−" : "") : n < 0 ? "−" : "";
+  if (opts.compact && abs >= 1000) return `${sign}$${compact(abs)}`;
   return `${sign}$${abs.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 }
 
@@ -58,7 +60,7 @@ export function shortAddr(a: string, n = 4) {
 }
 
 export function pnlColor(n: number | null | undefined) {
-  if (n == null || n === 0 || !Number.isFinite(n)) return "text-muted";
+  if (n == null || !Number.isFinite(n) || Math.abs(n) < 0.005) return "text-muted";
   return n > 0 ? "text-bull" : "text-bear";
 }
 

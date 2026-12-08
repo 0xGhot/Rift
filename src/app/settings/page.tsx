@@ -76,11 +76,11 @@ function ProfileForm({ profile: p, welcome }: { profile: Profile; welcome: boole
     <>
       <PageHeader title={welcome ? "Set up your profile" : "Settings"} back={!welcome} />
       {welcome && (
-        <div className="mx-4 mt-4 flex gap-3 rounded-2xl border border-rift/25 bg-rift-soft p-4 text-[13px]">
+        <div className="mx-4 mt-4 flex gap-3 rounded-2xl border border-line bg-surface p-4 text-[13px]">
           <Sparkles className="mt-0.5 size-4 shrink-0 text-rift" />
           <div>
             <div className="font-semibold">You’re in.</div>
-            <p className="mt-0.5 text-muted">Pick a name people will remember. Your verified track record will be attached to it.</p>
+            <p className="mt-0.5 text-muted">Pick a name. Your track record lives under it.</p>
           </div>
         </div>
       )}

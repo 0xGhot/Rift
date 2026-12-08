@@ -62,14 +62,14 @@ export default function FeedPage() {
           live={tab !== "best"}
           empty={
             tab === "following" ? (
-              <Empty icon={<Users className="size-5" />} title="Your following feed is quiet" body="Follow traders from Explore or the Leaderboard and their calls land here." />
+              <Empty icon={<Users className="size-5" />} title="Your following feed is quiet" body="Follow traders and their plays show up here." />
             ) : active ? (
               <Empty title="No plays match these filters" action={<Button onClick={() => setFilters(NONE)}>Clear filters</Button>} />
             ) : (
               <Empty
                 icon={<PenLine className="size-5" />}
                 title="No plays yet"
-                body="Be the first. Post a thesis, back it with a real position, and let the market decide."
+                body="Be the first. Post a play and back it with a real position."
                 action={<Button variant="primary" onClick={() => openCompose()}>New play</Button>}
               />
             )
@@ -81,7 +81,7 @@ export default function FeedPage() {
         <div className="space-y-5 px-5 pb-6 pt-2">
           <Group label="Markets" value={filters.market} onChange={(v) => setFilters((f) => ({ ...f, market: v }))} options={[["", "All"], ["perp", "Perpetuals"], ["prediction", "Predictions"]]} />
           <Group label="Direction" value={filters.dir} onChange={(v) => setFilters((f) => ({ ...f, dir: v }))} options={[["", "Any"], ["long", "Long / bullish"], ["short", "Short / bearish"]]} />
-          <Group label="Status" value={filters.state} onChange={(v) => setFilters((f) => ({ ...f, state: v }))} options={[["", "Any"], ["open", "Open calls"], ["closed", "Closed calls"]]} />
+          <Group label="Status" value={filters.state} onChange={(v) => setFilters((f) => ({ ...f, state: v }))} options={[["", "Any"], ["open", "Open"], ["closed", "Closed"]]} />
           <label className="flex items-center justify-between rounded-2xl border border-line bg-surface-2 px-4 py-3">
             <span className="font-semibold">Only traders I follow</span>
             <input

@@ -17,7 +17,7 @@ const META: Record<string, { icon: React.ReactNode; text: string; href: (ref: st
   comment: { icon: <MessageCircle className="size-4 text-rift" />, text: "replied to your play", href: (r) => `/post/${r}#reply` },
   reply: { icon: <MessageCircle className="size-4 text-rift" />, text: "replied to your comment", href: (r) => `/post/${r}#reply` },
   new_callout: { icon: <Zap className="size-4 text-warn" />, text: "posted a new play", href: (r) => `/post/${r}` },
-  copy_executed: { icon: <Copy className="size-4 text-bull" />, text: "copied your call on Phoenix", href: (r) => `/post/${r}` },
+  copy_executed: { icon: <Copy className="size-4 text-bull" />, text: "copied your play", href: (r) => `/post/${r}` },
   position_event: { icon: <Target className="size-4 text-ice" />, text: "One of your positions closed", href: () => "/portfolio" },
   reward: { icon: <Trophy className="size-4 text-warn" />, text: "Creator reward updated", href: () => "/portfolio" },
   prediction_update: { icon: <Target className="size-4 text-rift" />, text: "A market you called updated", href: () => "/portfolio" },
@@ -44,7 +44,7 @@ export default function NotificationsPage() {
     return (
       <>
         <PageHeader title="Notifications" />
-        <Empty icon={<Bell className="size-5" />} title="Stay in the loop" body="Connect to see follows, replies, copies of your calls and resolved markets." action={<Button variant="primary" onClick={openConnect}>Connect wallet</Button>} />
+        <Empty icon={<Bell className="size-5" />} title="Stay in the loop" body="Connect to see follows, replies and copies." action={<Button variant="primary" onClick={openConnect}>Connect wallet</Button>} />
       </>
     );
   return (

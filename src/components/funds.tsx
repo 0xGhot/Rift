@@ -185,23 +185,21 @@ function Receive({ onNext }: { onNext: () => void }) {
         <Stat label="SOL for fees" value={sol == null ? "…" : `${sol.toFixed(sol < 1 ? 4 : 2)} SOL`} tone={lowSol ? "warn" : undefined} />
       </div>
 
-      <ul className="space-y-2 rounded-2xl bg-surface-2/60 p-3.5 text-[13px] text-muted">
+      <ul className="space-y-2 rounded-2xl bg-surface-2 p-3.5 text-[13px] text-muted">
         <li className="flex gap-2">
           <Info className="mt-0.5 size-4 shrink-0 text-rift" />
           <span>
-            Send <b className="text-text">USDC on the Solana network</b> to this address. From an exchange, pick <b className="text-text">Solana</b> as the withdrawal network.
+            Send <b className="text-text">USDC on Solana</b> to this address.
           </span>
         </li>
         <li className={cx("flex gap-2", lowSol && "text-warn")}>
           <Fuel className={cx("mt-0.5 size-4 shrink-0", lowSol ? "text-warn" : "text-rift")} />
           <span>
-            Also send a little <b className={lowSol ? "" : "text-text"}>SOL (about 0.01)</b> to pay network fees.{lowSol && " You don't have enough yet."}
-            {data?.account && !data.account.registered && (
-              <>
-                {" "}
-                To trade perps, make it <b className={lowSol ? "" : "text-text"}>about 0.015 SOL</b>: opening your Phoenix account locks about 0.0084 SOL as Solana account rent, once.
-              </>
-            )}
+            Plus{" "}
+            <b className={lowSol ? "" : "text-text"}>
+              {data?.account && !data.account.registered ? "~0.015 SOL" : "~0.01 SOL"}
+            </b>{" "}
+            for fees{data?.account && !data.account.registered ? " and one-time Phoenix setup" : ""}.{lowSol && " You're low."}
           </span>
         </li>
       </ul>
@@ -209,7 +207,7 @@ function Receive({ onNext }: { onNext: () => void }) {
       <Button variant="primary" size="lg" className="w-full" onClick={onNext}>
         {data && data.walletUsdc > 0 ? "Next: put it to work" : "I've sent funds"} <ArrowRight className="size-4" />
       </Button>
-      <p className="text-center text-[11px] text-faint">Balances refresh on their own. Transfers usually land within a few seconds.</p>
+      <p className="text-center text-[11px] text-faint">Balances update automatically.</p>
     </div>
   );
 }
@@ -227,13 +225,11 @@ function PutToWork({ onDone }: { onDone: () => void }) {
         <PhoenixTransfer mode="deposit" onDone={onDone} />
       ) : (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-bull/25 bg-bull-soft p-4 text-[14px]">
+          <div className="rounded-2xl bg-surface-2 p-4 text-[14px]">
             <div className="flex items-center gap-2 font-semibold text-text">
               <CheckCircle2 className="size-4 text-bull" /> Nothing to move
             </div>
-            <p className="mt-1.5 text-muted">
-              Predictions pay straight from the USDC in your wallet through Jupiter. Pick a market, choose Yes or No, and sign. Minimum order is $5.
-            </p>
+            <p className="mt-1 text-muted">Predictions use the USDC in your wallet. $5 minimum.</p>
           </div>
           <Link href="/explore#predictions" onClick={onDone} className="block">
             <Button variant="primary" size="lg" className="w-full">
@@ -321,9 +317,9 @@ function PhoenixTransfer({ mode, onDone }: { mode: "deposit" | "withdraw"; onDon
         </button>
       </div>
       {needsSetup && (
-        <p className="flex gap-2 rounded-xl bg-rift-soft p-3 text-[13px] text-text">
+        <p className="flex gap-2 rounded-xl bg-surface-2 p-3 text-[13px] text-muted">
           <Info className="mt-0.5 size-4 shrink-0 text-rift" />
-          First deposit also creates your Phoenix trading account. Your wallet will ask you to sign twice. You stay in control of your funds.
+          First deposit also opens your Phoenix account, so you&apos;ll sign twice.
         </p>
       )}
       {mode === "deposit" && data && data.walletUsdc <= 0 && (
@@ -333,15 +329,15 @@ function PhoenixTransfer({ mode, onDone }: { mode: "deposit" | "withdraw"; onDon
         </p>
       )}
       {lowSol && (
-        <p className="flex gap-2 rounded-xl bg-warn/10 p-3 text-[13px] text-warn">
+        <p className="flex gap-2 rounded-xl bg-surface-2 p-3 text-[13px] text-warn">
           <Fuel className="mt-0.5 size-4 shrink-0" />
           {needsSetup ? (
             <span>
-              Opening your Phoenix account locks about 0.0084 SOL as Solana account rent, once. You need about {PHOENIX_SETUP_SOL} SOL in your wallet; you have {sol!.toFixed(4)}. Add about{" "}
+              Opening a Phoenix account needs about {PHOENIX_SETUP_SOL} SOL (one-time rent). Add{" "}
               {(Math.ceil((PHOENIX_SETUP_SOL - sol!) * 1000) / 1000).toFixed(3)} SOL to continue.
             </span>
           ) : (
-            "You need a little SOL (about 0.01) in your wallet to pay network fees."
+            "Add a little SOL (about 0.01) for network fees."
           )}
         </p>
       )}
@@ -353,7 +349,7 @@ function PhoenixTransfer({ mode, onDone }: { mode: "deposit" | "withdraw"; onDon
           </>
         )}
       </Button>
-      <p className="text-center text-[11px] text-faint">Collateral is held by the Phoenix protocol, not RIFT. Network fees are paid in SOL.</p>
+      <p className="text-center text-[11px] text-faint">Held by Phoenix, not RIFT.</p>
     </div>
   );
 }

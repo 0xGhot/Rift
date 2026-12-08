@@ -92,7 +92,7 @@ export function InstallPrompt() {
     <Sheet open={open !== null} onClose={close}>
       <div className="px-6 pb-6 pt-6 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/icon-192.png" alt="" className="mx-auto size-16 rounded-2xl shadow-[0_0_40px_-8px_rgba(143,123,255,0.7)]" />
+        <img src="/icons/icon-192.png" alt="" className="mx-auto size-16 rounded-2xl" />
         <h2 className="mt-4 text-xl font-bold tracking-tight">Add RIFT to your home screen</h2>
         <p className="mx-auto mt-1.5 max-w-[19rem] text-[14px] text-muted">Open it like an app, one tap from your home screen.</p>
 

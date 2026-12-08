@@ -131,7 +131,7 @@ export function Empty({ icon, title, body, action }: { icon?: ReactNode; title: 
 
 export function ErrorState({ message, onRetry }: { message?: string; onRetry?: () => void }) {
   return (
-    <div className="m-4 flex items-start gap-3 rounded-card border border-bear/25 bg-bear-soft p-4 text-sm">
+    <div className="m-4 flex items-start gap-3 rounded-card border border-line bg-surface p-4 text-sm">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-bear" />
       <div className="flex-1">
         <p className="text-text">{message || "Something went wrong loading this."}</p>
@@ -153,7 +153,7 @@ export function Chip({ tone = "neutral", children, className }: { tone?: "bull" 
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold",
+        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-semibold",
         tone === "bull" && "bg-bull-soft text-bull",
         tone === "bear" && "bg-bear-soft text-bear",
         tone === "rift" && "bg-rift-soft text-rift",

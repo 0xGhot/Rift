@@ -216,7 +216,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         theme: "dark" as const,
         accentColor: "#8f7bff" as const,
         landingHeader: "Join RIFT",
-        loginMessage: "Trade perps on Phoenix and call outcomes through Jupiter. Your keys, your funds.",
+        loginMessage: "Trade perps and predictions from your own wallet.",
         walletChainType: "solana-only" as const,
         // Solflare first; Privy deep-links into Solflare's in-app browser on phones.
         walletList: ["solflare" as const, "phantom" as const, "backpack" as const, "jupiter" as const, "detected_solana_wallets" as const],

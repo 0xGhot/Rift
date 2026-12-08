@@ -79,16 +79,16 @@ function ThesisTimeline({ post, onChange }: { post: FeedPost; onChange: () => vo
           </li>
         ))}
       </ol>
-      <p className="mt-3 text-[12px] text-faint">The original thesis can’t be edited. Changes are appended with a timestamp so the record stays honest.</p>
+      <p className="mt-3 text-[12px] text-faint">The original can&apos;t be edited. Updates are timestamped.</p>
       {mine && t.status === "open" && (
         <div className="mt-4 space-y-3 rounded-2xl border border-line-soft bg-surface p-3">
           <Segmented size="sm" value={field} onChange={setField} items={[{ value: "note", label: "Note" }, { value: "target_price", label: "Target" }, { value: "stop_loss", label: "Stop" }, { value: "status", label: "Close call" }]} />
           {(field === "target_price" || field === "stop_loss") && (
             <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder={`New ${field === "target_price" ? "target" : "stop"} price`} className={inputCls} />
           )}
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} rows={2} placeholder={field === "status" ? "Why are you closing this call? (optional)" : "What changed?"} className={cx(inputCls, "resize-none")} />
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} rows={2} placeholder={field === "status" ? "Why are you closing this play? (optional)" : "What changed?"} className={cx(inputCls, "resize-none")} />
           <Button variant={field === "status" ? "danger" : "primary"} size="sm" loading={busy} onClick={() => void submit()}>
-            {field === "status" ? "Close this call" : "Post update"}
+            {field === "status" ? "Close this play" : "Post update"}
           </Button>
         </div>
       )}
