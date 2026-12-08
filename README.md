@@ -2,7 +2,7 @@
 
 **Markets are better when opinions collide.**
 
-RIFT is a social trading app on Solana. Traders post callouts, back them with real positions, and build a track record that is verified rather than self-reported. Followers can copy a call with one tap, and the person who made the call earns a share of the fee.
+RIFT is a social trading app on Solana. Traders post plays, back them with real positions, and build a track record that is verified rather than self-reported. Followers can copy a call with one tap, and the person who made the call earns a share of the fee.
 
 - **Perpetuals** run on [Phoenix](https://phoenix.trade). Users open, copy and close isolated positions from their own Phoenix account.
 - **Prediction markets** run through [Jupiter](https://developers.jup.ag/docs/prediction), with liquidity from Polymarket and settlement on Solana. Users buy Yes or No contracts in USDC, sell or claim them, and share their calls.
@@ -12,15 +12,15 @@ RIFT is a social trading app on Solana. Traders post callouts, back them with re
 
 | Area | What it does |
 | --- | --- |
-| **Feed** | Callouts, Following and Best tabs. Filter by market type, direction and status. Infinite scroll, with a live "N new callouts" pill. |
-| **Callouts** | Four kinds: opinion, trade idea, verified position and prediction call. A trade idea is checked against the live Phoenix mark before it is accepted. A published thesis can't be edited; target, stop, notes and close are appended as timestamped updates. |
+| **Feed** | Plays, Following and Best tabs. Filter by market type, direction and status. Infinite scroll, with a live "N new plays" pill. |
+| **Plays** | Four kinds: opinion, trade idea, verified position and prediction call. A trade idea is checked against the live Phoenix mark before it is accepted. A published thesis can't be edited; target, stop, notes and close are appended as timestamped updates. |
 | **Call ticket** | Every idea or position shows a stop → entry → target track with the live mark on it. It also shows estimated PnL, or the move since the call. Closed ideas are frozen at the mark when the author closed them. |
 | **Copy trading** | **Copy** opens the trade sheet prefilled with the caller's direction, leverage and TP/SL. The flow steps through register → deposit → sign → verify. A copy is attributed to its source callout. |
 | **Market pages** | Live Phoenix price, funding, open interest and volume. Includes the Rift meter (how RIFT traders are positioned), area and candle charts, an overlay of RIFT traders' entry/TP/SL levels and callout pins, price alerts and a watchlist. |
 | **Predictions** | Trending Jupiter events by category, a probability chart, a "RIFT vs. market" split, rules, and a Yes/No buy flow. Orders are built by Jupiter, signed in the user's wallet, executed through Jupiter and verified on-chain. Positions can be sold before the market closes, and winning positions claimed after it resolves. |
 | **Portfolio** | Phoenix account value, deposit and withdraw, open positions with close, history with realized PnL, prediction positions, and creator rewards. |
 | **Leaderboard** | Realized PnL, return on capital, win rate and prediction accuracy over 24h, 7D, 30D or all time. Only trades verified on Phoenix and prediction results reported by Jupiter count. |
-| **Profiles** | Verified track record, follow, and tabs for callouts, open, closed and predictions. |
+| **Profiles** | Verified track record, follow, and tabs for plays, open, closed and predictions. |
 | **Social** | Likes, reposts, threaded replies, views, reports and notifications. |
 | **Creator rewards** | When a copied trade executes, the caller accrues `CREATOR_REWARD_RATE` × the builder fee. Rewards move from pending → claimable → paid, with the on-chain payout signature recorded. Self-copies never count. |
 | **Admin** | Counts, provider health, failed transactions and the audit log. Moderation of reports, user verification and suspension, and reward payouts. Every admin action is audited. |
@@ -60,7 +60,7 @@ npm run dev
 
 ### Demo data
 
-`npm run seed:demo` creates 20 demo traders with callouts, verified-looking trades, trade ideas, predictions, follows, likes and replies, so the feed and leaderboard aren't empty. Prices come from real Phoenix candles, and chart images are drawn into `public/feed/`. Rerunning it replaces the demo set. `npm run seed:demo -- --reset` removes it. Demo trades use made-up execution signatures, so reset before a real launch.
+`npm run seed:demo` creates 20 demo traders with plays, verified-looking trades, trade ideas, predictions, follows, likes and replies, so the feed and leaderboard aren't empty. Prices come from real Phoenix candles, and chart images are drawn into `public/feed/`. Rerunning it replaces the demo set. `npm run seed:demo -- --reset` removes it. Demo trades use made-up execution signatures, so reset before a real launch.
 
 Built-in avatars in `public/avatars/` are "Notionists" by Zoish via [DiceBear](https://www.dicebear.com/styles/notionists), CC0 1.0. New accounts get one at random.
 

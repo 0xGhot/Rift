@@ -27,7 +27,7 @@ export const POST = route(async (req: Request, ctx: Ctx) => {
   rateLimit(`comment:${user.id}`, 20, 60_000);
   const body = await parseBody(req, Body);
   const posts = await sql<{ user_id: string }[]>`select user_id from posts where id = ${id} and status = 'active'`;
-  if (!posts[0]) throw new HttpError(404, "Callout not found.");
+  if (!posts[0]) throw new HttpError(404, "Play not found.");
   let parentAuthor: string | null = null;
   if (body.parent_comment_id) {
     const parents = await sql<{ user_id: string }[]>`

@@ -21,7 +21,7 @@ const KINDS: { value: Kind; label: string; icon: typeof Target }[] = [
 export function ComposeSheetHost() {
   const { compose, close } = useSheets();
   return (
-    <Sheet open={Boolean(compose)} onClose={() => close("compose")} title="New callout" wide tall>
+    <Sheet open={Boolean(compose)} onClose={() => close("compose")} title="New play" wide tall>
       {compose && <Composer init={compose} onDone={() => close("compose")} />}
     </Sheet>
   );
@@ -97,7 +97,7 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
       if (kind === "position") body.trade_id = tradeId;
       if (kind === "prediction") body.prediction = { ticker: pTicker, outcome: pOutcome, participation_id: participationId || undefined };
       const { id } = await api<{ id: string }>("/api/posts", "POST", body);
-      toast({ tone: "success", text: "Callout published" });
+      toast({ tone: "success", text: "Play published" });
       void globalMutate((k) => typeof k === "string" && k.startsWith("/api/posts"));
       onDone();
       router.push(`/post/${id}`);

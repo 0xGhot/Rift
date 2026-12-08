@@ -120,7 +120,7 @@ function Traders() {
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-faint" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search traders" className={cx(inputCls, "pl-10")} />
         </div>
-        <Segmented size="sm" value={sort} onChange={setSort} items={[{ value: "pnl", label: "Verified PnL" }, { value: "followers", label: "Followers" }, { value: "callouts", label: "Callouts" }]} />
+        <Segmented size="sm" value={sort} onChange={setSort} items={[{ value: "pnl", label: "Verified PnL" }, { value: "followers", label: "Followers" }, { value: "callouts", label: "Plays" }]} />
       </div>
       {error && <ErrorState message={(error as Error).message} />}
       {isLoading && <div className="space-y-2 px-4">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>}
@@ -134,7 +134,7 @@ function Traders() {
               {t.is_verified && <Verified />}
             </div>
             <div className="text-[12px] text-faint">
-              {t.followers} followers · {t.callouts} callouts ·{" "}
+              {t.followers} followers · {t.callouts} plays ·{" "}
               {t.verified_trades ? <span className={cx("num font-semibold", pnlColor(t.realized_pnl))}>{fmtUsd(t.realized_pnl, { sign: true, compact: true })}</span> : "no verified trades"}
             </div>
           </div>

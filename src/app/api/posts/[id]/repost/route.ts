@@ -7,7 +7,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 async function target(id: string) {
   const rows = await sql<{ user_id: string }[]>`select user_id from posts where id = ${id} and status = 'active'`;
-  if (!rows[0]) throw new HttpError(404, "Callout not found.");
+  if (!rows[0]) throw new HttpError(404, "Play not found.");
   return rows[0];
 }
 

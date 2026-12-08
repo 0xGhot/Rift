@@ -31,10 +31,10 @@ export default function SearchPage() {
       <div className="sticky top-0 z-20 border-b border-line-soft bg-bg/85 px-4 py-3 backdrop-blur-xl">
         <div className="relative">
           <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-faint" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Markets, traders, callouts…" className={cx(inputCls, "rounded-full pl-10")} />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Markets, traders, plays…" className={cx(inputCls, "rounded-full pl-10")} />
         </div>
       </div>
-      {!debounced && <Empty icon={<SearchIcon className="size-5" />} title="Search RIFT" body="Find perps like BTC or NVDA, prediction markets, traders and callouts." />}
+      {!debounced && <Empty icon={<SearchIcon className="size-5" />} title="Search RIFT" body="Find perps like BTC or NVDA, prediction markets, traders and plays." />}
       {isLoading && <div className="flex justify-center py-10"><Spinner /></div>}
       {empty && <Empty title={`No results for “${debounced}”`} />}
       {data && (
@@ -54,7 +54,7 @@ export default function SearchPage() {
             </Section>
           )}
           {data.predictions.length > 0 && <Section title="Predictions">{data.predictions.map((e) => <EventCard key={e.ticker} e={e} />)}</Section>}
-          {data.posts.length > 0 && <Section title="Callouts">{data.posts.map((p) => <PostCard key={p.id} post={p} />)}</Section>}
+          {data.posts.length > 0 && <Section title="Plays">{data.posts.map((p) => <PostCard key={p.id} post={p} />)}</Section>}
         </>
       )}
     </>

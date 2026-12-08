@@ -12,11 +12,11 @@ import type { NotificationItem } from "@/lib/types";
 
 const META: Record<string, { icon: React.ReactNode; text: string; href: (ref: string | null, actor: string | null) => string }> = {
   follow: { icon: <UserPlus className="size-4 text-ice" />, text: "followed you", href: (_r, a) => (a ? `/u/${a}` : "/") },
-  like: { icon: <Heart className="size-4 text-bear" />, text: "liked your callout", href: (r) => `/post/${r}` },
-  repost: { icon: <Repeat2 className="size-4 text-bull" />, text: "reposted your callout", href: (r) => `/post/${r}` },
-  comment: { icon: <MessageCircle className="size-4 text-rift" />, text: "replied to your callout", href: (r) => `/post/${r}#reply` },
+  like: { icon: <Heart className="size-4 text-bear" />, text: "liked your play", href: (r) => `/post/${r}` },
+  repost: { icon: <Repeat2 className="size-4 text-bull" />, text: "reposted your play", href: (r) => `/post/${r}` },
+  comment: { icon: <MessageCircle className="size-4 text-rift" />, text: "replied to your play", href: (r) => `/post/${r}#reply` },
   reply: { icon: <MessageCircle className="size-4 text-rift" />, text: "replied to your comment", href: (r) => `/post/${r}#reply` },
-  new_callout: { icon: <Zap className="size-4 text-warn" />, text: "posted a new callout", href: (r) => `/post/${r}` },
+  new_callout: { icon: <Zap className="size-4 text-warn" />, text: "posted a new play", href: (r) => `/post/${r}` },
   copy_executed: { icon: <Copy className="size-4 text-bull" />, text: "copied your call on Phoenix", href: (r) => `/post/${r}` },
   position_event: { icon: <Target className="size-4 text-ice" />, text: "One of your positions closed", href: () => "/portfolio" },
   reward: { icon: <Trophy className="size-4 text-warn" />, text: "Creator reward updated", href: () => "/portfolio" },
@@ -61,7 +61,7 @@ export default function NotificationsPage() {
       />
       {error && <ErrorState message={(error as Error).message} onRetry={() => void mutate()} />}
       {isLoading && <div className="space-y-2 p-4">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>}
-      {data && !data.items.length && <Empty icon={<Bell className="size-5" />} title="Nothing yet" body="Post a callout. Replies, follows and copies show up here." />}
+      {data && !data.items.length && <Empty icon={<Bell className="size-5" />} title="Nothing yet" body="Post a play. Replies, follows and copies show up here." />}
       {data?.items.map((n) => {
         const m = META[n.type] ?? { icon: <Bell className="size-4" />, text: n.type, href: () => "/" };
         const actor = n.actor;

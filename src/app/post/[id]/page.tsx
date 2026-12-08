@@ -19,7 +19,7 @@ export default function PostPage() {
   const post = data?.post;
   return (
     <>
-      <PageHeader title="Callout" back />
+      <PageHeader title="Play" back />
       {error ? (
         <ErrorState message={(error as Error).message} />
       ) : !post ? (

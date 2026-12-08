@@ -111,7 +111,7 @@ export const POST = route(async (req: Request) => {
       select id, market_id, post_id, user_id from trades where id = ${body.trade_id}`;
     const tr = rows[0];
     if (!tr || tr.user_id !== user.id) throw new HttpError(404, "Position not found.");
-    if (tr.post_id) throw new HttpError(409, "That position is already attached to a callout.");
+    if (tr.post_id) throw new HttpError(409, "That position is already attached to a play.");
     marketType = "perp";
     marketId = tr.market_id;
     tradeId = tr.id;
@@ -127,7 +127,7 @@ export const POST = route(async (req: Request) => {
         select id, user_id, post_id, provider_market_id from predictions where id = ${body.prediction.participation_id}`;
       const pr = rows[0];
       if (!pr || pr.user_id !== user.id || pr.provider_market_id !== m.ticker) throw new HttpError(404, "Participation not found.");
-      if (pr.post_id) throw new HttpError(409, "That participation is already attached to a callout.");
+      if (pr.post_id) throw new HttpError(409, "That participation is already attached to a play.");
       predictionRow = { attach: pr.id };
     } else {
       predictionRow = {
@@ -157,7 +157,7 @@ export const POST = route(async (req: Request) => {
     }
     if (tradeId) {
       const updated = await tx`update trades set post_id = ${post.id} where id = ${tradeId} and post_id is null returning id`;
-      if (!updated.length) throw new HttpError(409, "That position is already attached to a callout.");
+      if (!updated.length) throw new HttpError(409, "That position is already attached to a play.");
     }
     if (predictionRow) {
       if ("attach" in predictionRow) {

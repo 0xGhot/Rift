@@ -321,7 +321,7 @@ export function PostCard({ post: initial, detail, onRemoved }: { post: FeedPost;
     setMenu(false);
     try {
       await api(`/api/posts/${post.id}`, "DELETE");
-      toast({ tone: "info", text: "Callout removed" });
+      toast({ tone: "info", text: "Play removed" });
       onRemoved?.();
       void globalMutate((k) => typeof k === "string" && k.startsWith("/api/posts"));
     } catch (e) {
@@ -457,7 +457,7 @@ export function PostCard({ post: initial, detail, onRemoved }: { post: FeedPost;
           />
           {post.trade && <MenuItem icon={CheckCircle2} label="View execution on Solscan" onClick={() => window.open(solscanTx(post.trade!.execution_id), "_blank")} />}
           {mine ? (
-            <MenuItem icon={Trash2} label="Delete callout" danger onClick={() => void remove()} />
+            <MenuItem icon={Trash2} label="Delete play" danger onClick={() => void remove()} />
           ) : (
             <MenuItem
               icon={Flag}
@@ -504,7 +504,7 @@ function ReportSheet({ open, onClose, postId }: { open: boolean; onClose: () => 
     ["other", "Something else"],
   ] as const;
   return (
-    <Sheet open={open} onClose={onClose} title="Report callout">
+    <Sheet open={open} onClose={onClose} title="Report play">
       <div className="space-y-2 px-5 pb-6" onClick={(e) => e.stopPropagation()}>
         {reasons.map(([v, l]) => (
           <Button

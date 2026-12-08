@@ -146,7 +146,7 @@ function PerpPositions() {
     <div className="space-y-3 p-4">
       {data.providerError && <div className="rounded-2xl border border-warn/30 bg-warn/10 p-3 text-[13px] text-warn">Phoenix is slow to respond, so positions may be stale. {data.providerError}</div>}
       {!data.trades.length && !data.external.length && (
-        <Empty title="No open positions" body="Open a trade from any market, or copy a verified callout from the feed." action={<Link href="/explore"><Button variant="primary">Browse markets</Button></Link>} />
+        <Empty title="No open positions" body="Open a trade from any market, or copy a verified play from the feed." action={<Link href="/explore"><Button variant="primary">Browse markets</Button></Link>} />
       )}
       {data.trades.map((t) => {
         const mark = marks[t.market_id];
@@ -178,12 +178,12 @@ function PerpPositions() {
             <div className="flex gap-2 px-4 pb-4">
               {!t.post_id && (
                 <Button size="sm" variant="outline" className="flex-1" onClick={() => openCompose({ kind: "position", tradeId: t.id, symbol: t.market_id })}>
-                  Share as callout
+                  Share as play
                 </Button>
               )}
               {t.post_id && (
                 <Link href={`/post/${t.post_id}`} className="flex-1">
-                  <Button size="sm" variant="outline" className="w-full">View callout</Button>
+                  <Button size="sm" variant="outline" className="w-full">View play</Button>
                 </Link>
               )}
               <Button size="sm" variant="danger" className="flex-1" loading={closing === t.id} onClick={() => void close(t)}>
@@ -196,7 +196,7 @@ function PerpPositions() {
       {data.external.length > 0 && (
         <div className="rounded-3xl border border-line-soft bg-surface p-4">
           <div className="text-sm font-semibold">Opened outside RIFT</div>
-          <p className="mt-1 text-[12px] text-faint">These Phoenix positions weren’t opened through RIFT, so they aren’t verified callouts. Manage them on Phoenix.</p>
+          <p className="mt-1 text-[12px] text-faint">These Phoenix positions weren’t opened through RIFT, so they aren’t verified plays. Manage them on Phoenix.</p>
           <div className="mt-3 divide-y divide-line-soft">
             {data.external.map((p) => (
               <div key={p.positionId} className="flex items-center justify-between py-2 text-[13px]">
@@ -288,7 +288,7 @@ function PredictionPositions() {
               {part && !part.post_id ? (
                 <Button size="sm" variant="outline" className="flex-1" onClick={() => openCompose({ kind: "prediction", predictionTicker: p.marketTicker, predictionOutcome: p.outcome, participationId: part.id })}>Share your call</Button>
               ) : part?.post_id ? (
-                <Link href={`/post/${part.post_id}`} className="flex-1"><Button size="sm" variant="outline" className="w-full">View callout</Button></Link>
+                <Link href={`/post/${part.post_id}`} className="flex-1"><Button size="sm" variant="outline" className="w-full">View play</Button></Link>
               ) : null}
               {p.claimable ? (
                 <Button size="sm" variant="bull" className="flex-1" loading={busy === `claim:${p.positionPubkey}`} disabled={Boolean(busy)} onClick={() => void act(p, "claim")}>
@@ -375,9 +375,9 @@ function Rewards() {
       </div>
       <div className="rounded-2xl border border-line-soft bg-surface p-4 text-[13px] leading-relaxed text-muted">
         {program.active ? (
-          <>When someone copies your callout and the trade executes on Phoenix, you earn <b className="text-text">{Math.round(program.creatorRate * 100)}%</b> of the RIFT builder fee ({program.builderFeeBps} bps of notional) on that trade. Rewards start <b className="text-text">pending</b>, then become claimable and are paid on-chain. Self-copies never count.</>
+          <>When someone copies your play and the trade executes on Phoenix, you earn <b className="text-text">{Math.round(program.creatorRate * 100)}%</b> of the RIFT builder fee ({program.builderFeeBps} bps of notional) on that trade. Rewards start <b className="text-text">pending</b>, then become claimable and are paid on-chain. Self-copies never count.</>
         ) : (
-          <>The creator reward program activates when RIFT’s Phoenix builder code goes live. Copies of your verified callouts are already tracked, so nothing is lost.</>
+          <>The creator reward program activates when RIFT’s Phoenix builder code goes live. Copies of your verified plays are already tracked, so nothing is lost.</>
         )}
       </div>
       {history.length ? (
@@ -396,7 +396,7 @@ function Rewards() {
           ))}
         </div>
       ) : (
-        <Empty title="No rewards yet" body="Post verified callouts. When followers copy them, rewards accrue here." />
+        <Empty title="No rewards yet" body="Post verified plays. When followers copy them, rewards accrue here." />
       )}
     </div>
   );

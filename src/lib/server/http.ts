@@ -56,7 +56,7 @@ export function route<Args extends unknown[]>(handler: (...args: Args) => Promis
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Validates a route id so malformed ids 404 instead of reaching Postgres. */
-export function uuidParam(id: string, what = "Callout") {
+export function uuidParam(id: string, what = "Play") {
   if (!UUID_RE.test(id)) throw new HttpError(404, `${what} not found.`);
   return id;
 }

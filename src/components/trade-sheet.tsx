@@ -393,7 +393,7 @@ function TradeFlow({ req, onClose }: { req: TradeRequest; onClose: () => void })
                     openCompose({ kind: "position", tradeId: result.tradeId!, symbol: req.symbol });
                   }}
                 >
-                  <Share2 className="size-4" /> Share as callout
+                  <Share2 className="size-4" /> Share as play
                 </Button>
               </>
             ) : execErr ? (

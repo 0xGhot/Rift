@@ -139,7 +139,7 @@ function Sidebar() {
         )}
       </nav>
       <Button variant="primary" className="mt-6 h-11" onClick={() => openCompose()}>
-        <PenLine className="size-4" /> New callout
+        <PenLine className="size-4" /> New play
       </Button>
       <div className="mt-auto">
         {me ? (
@@ -177,7 +177,7 @@ function BottomNav() {
       {showFab && <button
         onClick={() => openCompose()}
         className="fixed bottom-[92px] right-4 z-30 flex size-14 items-center justify-center rounded-2xl bg-rift text-white shadow-[0_10px_30px_-8px_rgba(143,123,255,0.7)] transition active:scale-95 md:hidden"
-        aria-label="New callout"
+        aria-label="New play"
       >
         <PenLine className="size-6" />
       </button>}

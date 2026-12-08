@@ -34,7 +34,7 @@ export default function ProfilePage() {
   const mine = me?.id === p?.id;
   return (
     <>
-      <PageHeader title={p ? p.display_name || p.username : "Profile"} sub={p ? `${p.callouts} callouts` : undefined} back />
+      <PageHeader title={p ? p.display_name || p.username : "Profile"} sub={p ? `${p.callouts} play${p.callouts === 1 ? "" : "s"}` : undefined} back />
       {!p ? (
         <div className="space-y-3 p-4"><Skeleton className="h-20 w-20 rounded-full" /><Skeleton className="h-24" /></div>
       ) : (
@@ -96,7 +96,7 @@ export default function ProfilePage() {
             value={tab}
             onChange={setTab}
             items={[
-              { value: "callouts", label: "Callouts" },
+              { value: "callouts", label: "Plays" },
               { value: "open", label: "Open" },
               { value: "closed", label: "Closed" },
               { value: "predictions", label: "Predictions" },

@@ -36,7 +36,7 @@ export default function FeedPage() {
           onChange={setTab}
           className="border-b-0"
           items={[
-            { value: "callouts", label: "Callouts" },
+            { value: "callouts", label: "Plays" },
             { value: "following", label: "Following" },
             { value: "best", label: "Best" },
           ]}
@@ -54,7 +54,7 @@ export default function FeedPage() {
       </div>
 
       {tab === "following" && !me ? (
-        <Empty icon={<Users className="size-5" />} title="Follow traders you trust" body="Connect your wallet to see callouts from the people you follow." action={<Button variant="primary" onClick={openConnect}>Connect wallet</Button>} />
+        <Empty icon={<Users className="size-5" />} title="Follow traders you trust" body="Connect your wallet to see plays from the people you follow." action={<Button variant="primary" onClick={openConnect}>Connect wallet</Button>} />
       ) : (
         <Feed
           key={query}
@@ -64,20 +64,20 @@ export default function FeedPage() {
             tab === "following" ? (
               <Empty icon={<Users className="size-5" />} title="Your following feed is quiet" body="Follow traders from Explore or the Leaderboard and their calls land here." />
             ) : active ? (
-              <Empty title="No callouts match these filters" action={<Button onClick={() => setFilters(NONE)}>Clear filters</Button>} />
+              <Empty title="No plays match these filters" action={<Button onClick={() => setFilters(NONE)}>Clear filters</Button>} />
             ) : (
               <Empty
                 icon={<PenLine className="size-5" />}
-                title="No callouts yet"
+                title="No plays yet"
                 body="Be the first. Post a thesis, back it with a real position, and let the market decide."
-                action={<Button variant="primary" onClick={() => openCompose()}>New callout</Button>}
+                action={<Button variant="primary" onClick={() => openCompose()}>New play</Button>}
               />
             )
           }
         />
       )}
 
-      <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Filter callouts">
+      <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Filter plays">
         <div className="space-y-5 px-5 pb-6 pt-2">
           <Group label="Markets" value={filters.market} onChange={(v) => setFilters((f) => ({ ...f, market: v }))} options={[["", "All"], ["perp", "Perpetuals"], ["prediction", "Predictions"]]} />
           <Group label="Direction" value={filters.dir} onChange={(v) => setFilters((f) => ({ ...f, dir: v }))} options={[["", "Any"], ["long", "Long / bullish"], ["short", "Short / bearish"]]} />

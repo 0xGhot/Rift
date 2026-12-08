@@ -103,7 +103,7 @@ export default function PredictionPage() {
             <div className="mx-4 mt-4 rounded-2xl border border-line-soft bg-surface p-4">
               <div className="mb-2 flex items-center justify-between text-[13px]">
                 <span className="font-semibold">How RIFT is calling it</span>
-                <span className="text-faint">{data.rift.callouts} callouts</span>
+                <span className="text-faint">{data.rift.callouts} play{data.rift.callouts === 1 ? "" : "s"}</span>
               </div>
               <RiftMeter long={data.rift.yes} short={data.rift.no} labels={["Yes", "No"]} />
               {yes != null && data.rift.yes + data.rift.no > 0 && (
@@ -127,7 +127,7 @@ export default function PredictionPage() {
             </div>
           )}
 
-          <Tabs className="mt-4" value={tab} onChange={setTab} items={[{ value: "callouts", label: "Callouts" }, { value: "rules", label: "Rules" }]} />
+          <Tabs className="mt-4" value={tab} onChange={setTab} items={[{ value: "callouts", label: "Plays" }, { value: "rules", label: "Rules" }]} />
           {tab === "callouts" ? (
             <Feed key={feedQuery} query={feedQuery} empty={<Empty title="No calls on this market yet" body="Take a side and explain why." />} />
           ) : (

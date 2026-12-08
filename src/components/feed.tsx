@@ -32,7 +32,7 @@ export function Feed({ query, empty, live }: { query: string; empty?: React.Reac
     return () => io.disconnect();
   }, [hasMore, isValidating, setSize]);
 
-  // "New callouts" pill: poll the head without disturbing what's on screen.
+  // "New plays" pill: poll the head without disturbing what's on screen.
   const newest = posts[0]?.created_at;
   const { data: head } = useSWR<Page>(live && newest ? `/api/posts?${query}&_head=1` : null, { refreshInterval: 15_000 });
   const fresh = head && newest ? head.posts.filter((p) => Date.parse(p.created_at) > Date.parse(newest)) : [];
@@ -50,7 +50,7 @@ export function Feed({ query, empty, live }: { query: string; empty?: React.Reac
         ))}
       </div>
     );
-  if (!posts.length) return <>{empty ?? <Empty icon={<Radio className="size-5" />} title="Nothing here yet" body="Callouts that match will show up here." />}</>;
+  if (!posts.length) return <>{empty ?? <Empty icon={<Radio className="size-5" />} title="Nothing here yet" body="Plays that match will show up here." />}</>;
 
   return (
     <div className="relative">
@@ -68,7 +68,7 @@ export function Feed({ query, empty, live }: { query: string; empty?: React.Reac
                 </span>
               ))}
             </span>
-            {fresh.length} new callout{fresh.length === 1 ? "" : "s"}
+            {fresh.length} new play{fresh.length === 1 ? "" : "s"}
           </button>
         </div>
       )}

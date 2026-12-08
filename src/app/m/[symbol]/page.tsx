@@ -83,7 +83,7 @@ export default function MarketPage() {
         <span className="font-bold">{symbol}</span>
         {data && (
           <span className="text-[12px] text-faint">
-            · {data.rift.callouts} callout{data.rift.callouts === 1 ? "" : "s"}
+            · {data.rift.callouts} play{data.rift.callouts === 1 ? "" : "s"}
           </span>
         )}
         <div className="ml-auto flex items-center">
@@ -195,7 +195,7 @@ export default function MarketPage() {
         value={tab}
         onChange={setTab}
         items={[
-          { value: "callouts", label: "Callouts" },
+          { value: "callouts", label: "Plays" },
           { value: "positions", label: "Positions" },
           { value: "about", label: "About" },
         ]}
@@ -216,7 +216,7 @@ export default function MarketPage() {
           <Feed
             key={feedQuery}
             query={feedQuery}
-            empty={<Empty title={`No ${state} ${symbol} callouts`} body="Share your read on this market." />}
+            empty={<Empty title={`No ${state} ${symbol} plays`} body="Share your read on this market." />}
           />
         </>
       )}
@@ -226,7 +226,7 @@ export default function MarketPage() {
           {!act ? (
             <Skeleton className="m-4 h-24" />
           ) : act.positions.length === 0 ? (
-            <Empty title="No shared positions yet" body="Verified positions shared in callouts, plus your own, appear here." />
+            <Empty title="No shared positions yet" body="Verified positions shared in plays, plus your own, appear here." />
           ) : (
             act.positions.map((p) => {
               const pnl = p.status === "open" ? estPnl(p.direction, p.size_base, p.entry_price, mark) : p.realized_pnl;
