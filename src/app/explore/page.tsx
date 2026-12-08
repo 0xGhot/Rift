@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import useSWR from "swr";
 import { Search } from "lucide-react";
 import { PageHeader } from "@/components/shell";
@@ -11,11 +11,19 @@ import { useMarks, usePerpMarkets } from "@/lib/client/hooks";
 import { fmtUsd, pnlColor } from "@/lib/format";
 import type { PredictionEvent } from "@/lib/predictions/types";
 
+const subscribeHash = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
+
 type Cat = "all" | "crypto" | "stocks" | "commodities" | "fx" | "watch";
 
 export default function ExplorePage() {
   const [tab, setTab] = useState<"markets" | "traders">("markets");
-  const [kind, setKind] = useState<"perps" | "predictions">("perps");
+  // /explore#predictions (e.g. from the deposit sheet) opens straight on predictions.
+  const fromHash = useSyncExternalStore(subscribeHash, () => (window.location.hash === "#predictions" ? "predictions" : null), () => null);
+  const [picked, setKind] = useState<"perps" | "predictions" | null>(null);
+  const kind = picked ?? fromHash ?? "perps";
   return (
     <>
       <PageHeader title="Explore" />
