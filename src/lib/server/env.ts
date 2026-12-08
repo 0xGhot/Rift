@@ -23,6 +23,9 @@ export const serverEnv = {
     const r = Number(process.env.CREATOR_REWARD_RATE || "0.4");
     return Number.isFinite(r) && r >= 0 && r <= 1 ? r : 0.4;
   },
+  // Jupiter prediction markets. The key is optional (keyless works at a low rate limit).
+  jupiterApiKey: () => process.env.JUPITER_API_KEY || null,
+  jupiterPredictionUrl: () => process.env.JUPITER_PREDICTION_URL || "https://api.jup.ag/prediction/v1",
   worldApiKey: () => process.env.WORLD_API_KEY || null,
   worldMetadataUrl: () => process.env.WORLD_METADATA_URL || "https://api.world.xyz",
   worldOrderUrl: () => process.env.WORLD_ORDER_URL || "https://quote-api.world.xyz",

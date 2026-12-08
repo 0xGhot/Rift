@@ -33,7 +33,7 @@ function Overview() {
     counts: Record<string, number>;
     failed: { id: string; transaction_signature: string; transaction_type: string; provider: string; error: string | null; created_at: string; username: string }[];
     audit: { id: string; action: string; target_type: string; target_id: string; created_at: string; admin: string }[];
-    providers: { phoenix: Probe; world: Probe };
+    providers: { phoenix: Probe; jupiter: Probe };
   }>("/api/admin/overview", { refreshInterval: 30_000 });
   if (error) return <ErrorState message={(error as Error).message} />;
   if (!data) return <div className="p-4"><Skeleton className="h-40" /></div>;
@@ -49,7 +49,7 @@ function Overview() {
       </div>
       <div>
         <h3 className="mb-2 text-sm font-bold">Provider health</h3>
-        {(["phoenix", "world"] as const).map((p) => (
+        {(["phoenix", "jupiter"] as const).map((p) => (
           <div key={p} className="flex items-center justify-between border-b border-line-soft py-2 text-[13px]">
             <span className="font-semibold capitalize">{p}</span>
             <span className={data.providers[p].ok ? "text-bull" : "text-bear"}>{data.providers[p].ok ? `OK · ${data.providers[p].ms}ms` : data.providers[p].error}</span>

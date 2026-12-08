@@ -8,7 +8,7 @@ import { Sheet, Button, Avatar, MarketIcon, Chip, cx, inputCls, useToast } from 
 import { api } from "@/lib/client/api";
 import { usePerpMarkets, useMarks } from "@/lib/client/hooks";
 import { fmtPrice, fmtUsd } from "@/lib/format";
-import type { PredictionEvent } from "@/lib/world/types";
+import type { PredictionEvent, PredictionMarket } from "@/lib/predictions/types";
 
 type Kind = "opinion" | "trade_idea" | "position" | "prediction";
 const KINDS: { value: Kind; label: string; icon: typeof Target }[] = [
@@ -53,7 +53,7 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
   const { markets } = usePerpMarkets();
   const marks = useMarks();
   const { data: mine } = useSWR<{ trades: MyTrade[]; predictions: MyPrediction[] }>(kind === "position" || kind === "prediction" ? "/api/trades/mine" : null);
-  const { data: preds } = useSWR<{ configured: boolean; events: PredictionEvent[] }>(
+  const { data: preds } = useSWR<{ events: PredictionEvent[] }>(
     kind === "prediction" ? `/api/predictions${pSearch.length > 1 ? `?q=${encodeURIComponent(pSearch)}` : ""}` : null,
   );
   const [marketQuery, setMarketQuery] = useState("");
@@ -64,7 +64,10 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
   const selectedMarket = markets.find((m) => m.symbol === symbol);
 
   const allPredMarkets = (preds?.events ?? []).flatMap((e) => e.markets.filter((m) => m.status === "open").map((m) => ({ ...m, eventTitle: e.title })));
-  const selectedPred = allPredMarkets.find((m) => m.ticker === pTicker);
+  const listedPred = allPredMarkets.find((m) => m.ticker === pTicker);
+  // A market opened from its page or after a buy may not be in the trending list: load it directly.
+  const { data: pickedPred } = useSWR<{ market: PredictionMarket }>(kind === "prediction" && pTicker && !listedPred ? `/api/predictions/${encodeURIComponent(pTicker)}` : null);
+  const selectedPred = listedPred ?? pickedPred?.market;
 
   const valid =
     content.trim().length > 0 &&
@@ -217,9 +220,7 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
 
       {kind === "prediction" && (
         <div className="space-y-3">
-          {preds && !preds.configured ? (
-            <p className="rounded-2xl border border-line bg-surface-2 p-4 text-sm text-muted">Prediction markets are not connected yet.</p>
-          ) : selectedPred ? (
+          {selectedPred ? (
             <div className="rounded-2xl border border-line bg-surface-2 p-3.5">
               <div className="text-[12px] text-faint">{selectedPred.eventTitle}</div>
               <div className="font-semibold">{selectedPred.title}</div>
@@ -231,7 +232,7 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
                     onClick={() => setPOutcome(o)}
                     className={cx("rounded-xl border py-2 text-sm font-bold", pOutcome === o ? (o === "yes" ? "border-bull bg-bull-soft text-bull" : "border-bear bg-bear-soft text-bear") : "border-line text-muted")}
                   >
-                    {o === "yes" ? selectedPred.yesLabel || "Yes" : selectedPred.noLabel || "No"}
+                    {o === "yes" ? selectedPred.yesLabel : selectedPred.noLabel}
                   </button>
                 ))}
               </div>

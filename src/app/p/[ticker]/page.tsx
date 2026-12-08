@@ -2,7 +2,7 @@
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import useSWR from "swr";
-import { Clock, ExternalLink, Share, Users, Vote } from "lucide-react";
+import { Clock, ExternalLink, Share } from "lucide-react";
 import { ProbabilityChart } from "@/components/chart";
 import { Feed } from "@/components/feed";
 import { RiftMeter, ProbRing } from "@/components/post";
@@ -10,33 +10,26 @@ import { PageHeader } from "@/components/shell";
 import { useSheets } from "@/components/providers";
 import { Button, Chip, Empty, ErrorState, Segmented, Skeleton, Tabs, cx, useToast } from "@/components/ui";
 import { compact, fmtUsd } from "@/lib/format";
-import type { PredictionEvent, PredictionMarket, ProbabilityPoint } from "@/lib/world/types";
+import type { PredictionEvent, PredictionMarket, ProbabilityPoint } from "@/lib/predictions/types";
 
-const RANGES = ["1D", "1W", "1M", "All"] as const;
+const RANGES = ["6H", "1D", "1W"] as const;
 type Range = (typeof RANGES)[number];
 
 export default function PredictionPage() {
   const { ticker: raw } = useParams<{ ticker: string }>();
   const ticker = decodeURIComponent(raw);
-  const { data, error, mutate } = useSWR<{ configured: boolean; market?: PredictionMarket; event?: PredictionEvent | null; rift?: { yes: number; no: number; callouts: number } }>(
+  const { data, error, mutate } = useSWR<{ market?: PredictionMarket; event?: PredictionEvent | null; rift?: { yes: number; no: number; callouts: number } }>(
     `/api/predictions/${encodeURIComponent(ticker)}`,
     { refreshInterval: 15_000 },
   );
   const [range, setRange] = useState<Range>("1W");
-  const { data: hist } = useSWR<{ points: ProbabilityPoint[] }>(data?.configured ? `/api/predictions/${encodeURIComponent(ticker)}/history?range=${range}` : null);
+  const { data: hist } = useSWR<{ points: ProbabilityPoint[] }>(`/api/predictions/${encodeURIComponent(ticker)}/history?range=${range}`, { refreshInterval: 60_000 });
   const [tab, setTab] = useState<"callouts" | "rules">("callouts");
   const { openPredict } = useSheets();
   const toast = useToast();
   const feedQuery = useMemo(() => new URLSearchParams({ marketType: "prediction", marketId: ticker, sort: "new" }).toString(), [ticker]);
 
   if (error) return (<><PageHeader title="Prediction" back /><ErrorState message={(error as Error).message} onRetry={() => void mutate()} /></>);
-  if (data && !data.configured)
-    return (
-      <>
-        <PageHeader title="Prediction" back />
-        <Empty icon={<Vote className="size-5" />} title="Prediction markets are coming online" body="This market will load as soon as RIFT's World API access is enabled." />
-      </>
-    );
   const m = data?.market;
   const yes = m?.yesPrice ?? null;
   const siblings = data?.event?.markets.filter((x) => x.ticker !== ticker && x.status === "open").slice(0, 6) ?? [];
@@ -84,15 +77,21 @@ export default function PredictionPage() {
 
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 px-4 text-[13px] text-muted">
             <span><span className="num font-semibold text-text">${compact(m.volume ?? 0)}</span> volume</span>
-            {m.uniqueTraders != null && <span className="flex items-center gap-1"><Users className="size-3.5" /><span className="num">{compact(m.uniqueTraders)}</span> traders</span>}
-            <span className="flex items-center gap-1"><Clock className="size-3.5" />{open ? "Closes" : "Closed"} {new Date(m.closeTime * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+            <span className="capitalize">via {m.venue}</span>
+            <span className="flex items-center gap-1"><Clock className="size-3.5" />{open ? "Closes" : "Closed"} {new Date(m.closeTime).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
           </div>
 
           <div className="mt-4 px-2">
             <div className="flex justify-end px-2 pb-2">
               <Segmented size="sm" value={range} onChange={setRange} items={RANGES.map((r) => ({ value: r, label: r }))} />
             </div>
-            {hist?.points.length ? <ProbabilityChart points={hist.points} height={220} /> : <Skeleton className="mx-2 h-[220px]" />}
+            {!hist ? (
+              <Skeleton className="mx-2 h-[220px]" />
+            ) : hist.points.length ? (
+              <ProbabilityChart points={hist.points} height={220} />
+            ) : (
+              <div className="mx-2 grid h-[220px] place-items-center rounded-2xl border border-line-soft text-[13px] text-faint">No price history for this range yet.</div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3 px-4 pt-4">
@@ -121,7 +120,7 @@ export default function PredictionPage() {
               <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4">
                 {siblings.map((s) => (
                   <a key={s.ticker} href={`/p/${encodeURIComponent(s.ticker)}`} className="shrink-0 rounded-2xl border border-line-soft bg-surface px-3 py-2 text-[13px] hover:border-line">
-                    <span className="font-semibold">{s.yesLabel || s.title}</span> <span className="num ml-1 text-bull">{s.yesPrice != null ? `${Math.round(s.yesPrice * 100)}%` : "—"}</span>
+                    <span className="font-semibold">{s.title}</span> <span className="num ml-1 text-bull">{s.yesPrice != null ? `${Math.round(s.yesPrice * 100)}%` : "—"}</span>
                   </a>
                 ))}
               </div>
@@ -146,7 +145,7 @@ export default function PredictionPage() {
                   )}
                 </div>
               )}
-              <p className="text-[12px] text-faint">Markets are operated and resolved by World. RIFT shows provider-confirmed results only.</p>
+              <p className="text-[12px] text-faint">Traded through Jupiter on Solana, with liquidity from <span className="capitalize">{m.venue}</span>. Results come from the market&apos;s resolution source; RIFT never sets them.</p>
             </div>
           )}
           <div className="h-24" />
@@ -173,7 +172,6 @@ function StatusChip({ m }: { m: PredictionMarket }) {
   if (m.status === "resolved") return <Chip tone={m.result === "yes" ? "bull" : "bear"}>Resolved {m.result?.toUpperCase()}</Chip>;
   if (m.status === "cancelled") return <Chip tone="warn">Cancelled</Chip>;
   if (m.status === "closed") return <Chip>Awaiting resolution</Chip>;
-  if (m.status === "upcoming") return <Chip>Upcoming</Chip>;
   return <Chip tone="rift">Live</Chip>;
 }
 

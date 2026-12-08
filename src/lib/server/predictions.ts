@@ -1,11 +1,11 @@
 import "server-only";
 import { sql } from "./db";
 import { notify } from "./posts";
-import { getMarket, worldConfigured } from "@/lib/world/server";
+import { getMarket } from "@/lib/predictions/jupiter";
 
 /** Applies provider-confirmed resolution to RIFT prediction records. Never resolves on its own. */
 export async function syncPredictionStatuses(tickers: string[]) {
-  if (!worldConfigured() || !tickers.length) return;
+  if (!tickers.length) return;
   for (const ticker of [...new Set(tickers)].slice(0, 25)) {
     let m;
     try {
@@ -13,7 +13,7 @@ export async function syncPredictionStatuses(tickers: string[]) {
     } catch {
       continue;
     }
-    const outcome = m.result && ["yes", "no"].includes(m.result.toLowerCase()) ? m.result.toLowerCase() : null;
+    const outcome = m.result;
     if (m.status === "resolved" && outcome) {
       const changed = await sql<{ id: string; user_id: string; post_id: string | null }[]>`
         update predictions set status = 'resolved', resolved_outcome = ${outcome}, resolved_at = now()

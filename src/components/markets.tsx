@@ -4,7 +4,7 @@ import { useSheets } from "./providers";
 import { MarketIcon, Chip, cx } from "./ui";
 import { compact, fmtPct, fmtPrice, pnlColor } from "@/lib/format";
 import type { PerpMarket } from "@/lib/phoenix/types";
-import type { PredictionEvent } from "@/lib/world/types";
+import type { PredictionEvent } from "@/lib/predictions/types";
 
 export function PerpRow({ m, mark }: { m: PerpMarket; mark?: number }) {
   const ch = m.change24h ?? 0;
@@ -62,7 +62,7 @@ export function EventCard({ e }: { e: PredictionEvent }) {
             <Link href={`/p/${encodeURIComponent(m.ticker)}`} className="relative h-9 flex-1 overflow-hidden rounded-xl bg-surface-2">
               <div className="absolute inset-y-0 left-0 bg-rift-soft" style={{ width: `${(m.yesPrice ?? 0) * 100}%` }} />
               <div className="relative flex h-full items-center justify-between px-3 text-[13px]">
-                <span className="truncate font-semibold">{binary ? m.yesLabel || "Yes" : m.yesLabel || m.title}</span>
+                <span className="truncate font-semibold">{binary ? m.yesLabel : m.title}</span>
                 <span className="num font-bold">{m.yesPrice != null ? `${Math.round(m.yesPrice * 100)}%` : "—"}</span>
               </div>
             </Link>

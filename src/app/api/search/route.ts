@@ -1,7 +1,7 @@
 import { json, route } from "@/lib/server/http";
 import { sql } from "@/lib/server/db";
 import { listPerpMarkets } from "@/lib/phoenix/server";
-import { searchEvents, worldConfigured } from "@/lib/world/server";
+import { searchEvents } from "@/lib/predictions/jupiter";
 import { queryFeed } from "@/lib/server/posts";
 import { getSessionUser } from "@/lib/server/session";
 
@@ -18,7 +18,7 @@ export const GET = route(async (req: Request) => {
           (select count(*)::int from follows where following_id = users.id) as followers
         from users where not is_suspended and (username ilike ${like} or display_name ilike ${like})
         order by followers desc limit 8`,
-    worldConfigured() ? searchEvents(q).catch(() => []) : Promise.resolve([]),
+    searchEvents(q).catch(() => []),
     sql<{ id: string }[]>`select id from posts where status = 'active' and content ilike ${like} order by created_at desc limit 10`,
   ]);
   const posts = postIds.length

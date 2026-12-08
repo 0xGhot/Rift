@@ -2,14 +2,14 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import useSWR from "swr";
-import { Search, Vote } from "lucide-react";
+import { Search } from "lucide-react";
 import { PageHeader } from "@/components/shell";
 import { PerpRow, EventCard } from "@/components/markets";
 import { FollowButton } from "@/components/follow";
 import { Avatar, Empty, ErrorState, Segmented, Skeleton, Tabs, Verified, cx, inputCls } from "@/components/ui";
 import { useMarks, usePerpMarkets } from "@/lib/client/hooks";
 import { fmtUsd, pnlColor } from "@/lib/format";
-import type { PredictionEvent } from "@/lib/world/types";
+import type { PredictionEvent } from "@/lib/predictions/types";
 
 type Cat = "all" | "crypto" | "stocks" | "commodities" | "fx" | "watch";
 
@@ -79,20 +79,12 @@ function Perps() {
 
 function Predictions() {
   const [category, setCategory] = useState("");
-  const { data, error, isLoading } = useSWR<{ configured: boolean; events: PredictionEvent[]; categories: string[] }>(
+  const { data, error, isLoading } = useSWR<{ events: PredictionEvent[]; categories: string[] }>(
     `/api/predictions${category ? `?category=${encodeURIComponent(category)}` : ""}`,
     { refreshInterval: 30_000 },
   );
   if (error) return <ErrorState message={(error as Error).message} />;
   if (isLoading) return <div className="space-y-2 p-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>;
-  if (data && !data.configured)
-    return (
-      <Empty
-        icon={<Vote className="size-5" />}
-        title="Prediction markets are coming online"
-        body="RIFT connects to World's prediction markets on Solana. This section goes live as soon as API access is enabled."
-      />
-    );
   return (
     <>
       <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-3">

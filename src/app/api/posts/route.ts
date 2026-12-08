@@ -5,7 +5,7 @@ import { queryFeed } from "@/lib/server/posts";
 import { sql } from "@/lib/server/db";
 import { rateLimit } from "@/lib/server/ratelimit";
 import { getPerpMarket } from "@/lib/phoenix/server";
-import { getMarket as getPredictionMarket, worldConfigured } from "@/lib/world/server";
+import { getMarket as getPredictionMarket } from "@/lib/predictions/jupiter";
 
 export const GET = route(async (req: Request) => {
   const url = new URL(req.url);
@@ -119,7 +119,6 @@ export const POST = route(async (req: Request) => {
 
   if (body.kind === "prediction") {
     if (!body.prediction) throw new HttpError(400, "Pick a prediction market.");
-    if (!worldConfigured()) throw new HttpError(503, "Prediction markets are not connected yet.", "provider_not_configured");
     const m = await getPredictionMarket(body.prediction.ticker);
     marketType = "prediction";
     marketId = m.ticker;
@@ -167,7 +166,7 @@ export const POST = route(async (req: Request) => {
         const pr = predictionRow as { provider_market_id: string; market_title: string; selected_outcome: string; status: string };
         await tx`
           insert into predictions (post_id, user_id, provider, provider_market_id, market_title, selected_outcome, status)
-          values (${post.id}, ${user.id}, 'world', ${pr.provider_market_id}, ${pr.market_title}, ${pr.selected_outcome}, 'opinion')`;
+          values (${post.id}, ${user.id}, 'jupiter', ${pr.provider_market_id}, ${pr.market_title}, ${pr.selected_outcome}, 'opinion')`;
       }
     }
     await tx`

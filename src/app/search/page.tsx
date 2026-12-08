@@ -8,7 +8,7 @@ import { PostCard } from "@/components/post";
 import { Avatar, Empty, Spinner, Verified, cx, inputCls } from "@/components/ui";
 import type { FeedPost } from "@/lib/types";
 import type { PerpMarket } from "@/lib/phoenix/types";
-import type { PredictionEvent } from "@/lib/world/types";
+import type { PredictionEvent } from "@/lib/predictions/types";
 
 type Results = {
   markets: PerpMarket[];

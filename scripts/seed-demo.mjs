@@ -21,6 +21,7 @@ import bs58 from "bs58";
 
 const RESET_ONLY = process.argv.includes("--reset");
 const PHOENIX = process.env.PHOENIX_API_URL || "https://perp-api.phoenix.trade";
+const JUPITER = process.env.JUPITER_PREDICTION_URL || "https://api.jup.ag/prediction/v1";
 const FEED_DIR = path.join(process.cwd(), "public", "feed");
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -172,6 +173,36 @@ async function loadPrices() {
     }),
   );
   for (const sym of MARKETS) if (!candles.get(sym)?.length || !marks.has(sym)) throw new Error(`No Phoenix data for ${sym}`);
+}
+
+/** Live, liquid Jupiter prediction markets for the open prediction callouts: one per event, not near-certain. */
+const liveMarkets = [];
+async function loadPredictionMarkets() {
+  const q = new URLSearchParams({ includeMarkets: "true", filter: "trending", sortBy: "volume", sortDirection: "desc", start: "0", end: "25" });
+  const res = await fetch(`${JUPITER}/events?${q}`, {
+    headers: { accept: "application/json", ...(process.env.JUPITER_API_KEY ? { "x-api-key": process.env.JUPITER_API_KEY } : {}) },
+  });
+  if (!res.ok) throw new Error(`Jupiter /events → ${res.status}`);
+  const seen = new Set();
+  for (const e of (await res.json()).data) {
+    const title = e.metadata?.title;
+    if (!title || !e.isActive || seen.has(e.category)) continue;
+    const m = (e.markets || [])
+      .filter((x) => x.status === "open" && x.closeTime * 1000 > NOW + DAY && x.pricing?.buyYesPriceUsd && x.pricing?.buyNoPriceUsd)
+      .map((x) => ({ ...x, yes: (x.pricing.buyYesPriceUsd + (x.pricing.sellYesPriceUsd ?? x.pricing.buyYesPriceUsd)) / 2e6 }))
+      .filter((x) => x.yes > 0.12 && x.yes < 0.88)
+      .sort((a, b) => (b.pricing.volume ?? 0) - (a.pricing.volume ?? 0))[0];
+    if (!m) continue;
+    seen.add(e.category);
+    liveMarkets.push({
+      ticker: m.marketId,
+      title: e.markets.length > 1 ? `${title} · ${m.title}` : title,
+      yesCents: Math.round(m.pricing.buyYesPriceUsd / 1e4),
+      noCents: Math.round(m.pricing.buyNoPriceUsd / 1e4),
+    });
+    if (liveMarkets.length === 4) break;
+  }
+  if (!liveMarkets.length) throw new Error("No open Jupiter prediction markets found");
 }
 
 /** Close of the last 1h candle at or before t (falls back to the earliest candle). */
@@ -429,29 +460,19 @@ function buildPredictions() {
     }
   }
 
-  const eoy = new Date(Date.UTC(new Date(NOW).getUTCFullYear(), 11, 31)).getTime();
-  const open = [
-    ["BTC", 1000, "Will BTC close above LEVEL on Dec 31?"],
-    ["SOL", 5, "Will SOL trade above LEVEL before the year ends?"],
-    ["ETH", 100, "Will ETH close above LEVEL on Dec 31?"],
-    ["HYPE", 5, "Will HYPE trade above LEVEL before the year ends?"],
-  ].map(([sym, step, t]) => {
-    const level = Math.ceil((marks.get(sym) * 1.06) / step) * step;
-    return { sym, ticker: `${sym}-ABOVE-${level}-${new Date(eoy).toISOString().slice(0, 10)}`, title: t.replace("LEVEL", fmt(level)) };
-  });
+  // Open calls are on real, live Jupiter markets so every link resolves to a live market page.
   const why = {
-    yes: ["Market is underpricing a year-end squeeze.", "Momentum is there and the level is closer than it looks.", "Positioning is light. It doesn't take much."],
-    no: ["Too far, too fast. Fading the hopium.", "Needs a clean breakout that I'm just not seeing.", "Liquidity thins into the holidays. Taking the other side."],
+    yes: ["The market is underpricing this.", "Momentum is on this side and the crowd hasn't caught up.", "Positioning is light. It doesn't take much."],
+    no: ["Priced too rich for what has to happen.", "Needs a clean catalyst that I'm just not seeing.", "Fading the crowd on this one."],
   };
   const callers = shuffle(USERS).slice(0, 8);
   callers.forEach((u, i) => {
-    const m = open[i % open.length];
+    const m = liveMarkets[i % liveMarkets.length];
     const sel = chance(0.55) ? "yes" : "no";
-    const price = Math.round(between(22, 68));
     posts.push({
       key: `pred:${u.username}:${i}`,
       user: u,
-      content: `Taking ${sel.toUpperCase()} on "${m.title}" around ${sel === "yes" ? price : 100 - price}¢. ${pick(why[sel])}`,
+      content: `Taking ${sel.toUpperCase()} on "${m.title}" around ${sel === "yes" ? m.yesCents : m.noCents}¢. ${pick(why[sel])}`,
       type: "prediction",
       marketType: "prediction",
       marketId: m.ticker,
@@ -519,8 +540,8 @@ async function write() {
         }
       }
       if (p.prediction) {
-        await tx`insert into predictions (post_id, user_id, provider_market_id, market_title, selected_outcome, status, created_at)
-                 values (${p.id}, ${uid(p.user)}, ${p.prediction.ticker}, ${p.prediction.title}, ${p.prediction.selected}, 'opinion', ${new Date(p.at)})`;
+        await tx`insert into predictions (post_id, user_id, provider, provider_market_id, market_title, selected_outcome, status, created_at)
+                 values (${p.id}, ${uid(p.user)}, 'jupiter', ${p.prediction.ticker}, ${p.prediction.title}, ${p.prediction.selected}, 'opinion', ${new Date(p.at)})`;
       }
     }
     for (const t of trades) await insertTrade(t, null);
@@ -601,6 +622,8 @@ async function main() {
   if (RESET_ONLY) return;
   console.log(`Loading Phoenix prices for ${MARKETS.join(", ")}…`);
   await loadPrices();
+  console.log("Loading live Jupiter prediction markets…");
+  await loadPredictionMarkets();
   build();
   buildPredictions();
   await mkdir(FEED_DIR, { recursive: true });

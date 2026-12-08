@@ -11,7 +11,7 @@ import { useMarks, usePerpMarkets } from "@/lib/client/hooks";
 import { estPnl, fmtPct, fmtPrice, fmtUsd, pnlColor, solscanTx, timeAgo, compact, fmtPriceShort } from "@/lib/format";
 import type { FeedPost, Thesis, Trade, PredictionRef } from "@/lib/types";
 import useSWR from "swr";
-import type { PredictionMarket } from "@/lib/world/types";
+import type { PredictionMarket } from "@/lib/predictions/types";
 
 // --------------------------------------------------------------------------
 // Rift meter: bulls vs bears split with the signature seam
@@ -175,7 +175,7 @@ function latestUpdate(thesis: Thesis | null, field: string): number | null {
 }
 
 export function PredictionTicket({ prediction }: { prediction: PredictionRef }) {
-  const { data } = useSWR<{ configured: boolean; market?: PredictionMarket }>(`/api/predictions/${encodeURIComponent(prediction.provider_market_id)}`, {
+  const { data } = useSWR<{ market?: PredictionMarket }>(`/api/predictions/${encodeURIComponent(prediction.provider_market_id)}`, {
     revalidateOnFocus: false,
     dedupingInterval: 30_000,
   });
@@ -199,7 +199,7 @@ export function PredictionTicket({ prediction }: { prediction: PredictionRef }) 
           </Chip>
           {prediction.tx_signature ? (
             <span className="flex items-center gap-1 text-rift">
-              <CheckCircle2 className="size-3.5" /> {fmtUsd(prediction.participation_amount)} on World
+              <CheckCircle2 className="size-3.5" /> {fmtUsd(prediction.participation_amount)} on Jupiter
             </span>
           ) : (
             <span className="text-faint">Opinion only</span>
