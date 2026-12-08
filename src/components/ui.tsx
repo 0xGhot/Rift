@@ -238,20 +238,54 @@ export function Segmented<T extends string>({
 // --------------------------------------------------------------------------
 // Sheet: bottom sheet on mobile, centered panel on desktop.
 // --------------------------------------------------------------------------
+
+/**
+ * The part of the screen the user can actually see. On phones the on-screen keyboard shrinks the
+ * visual viewport without resizing the page, so a sheet pinned to the layout viewport ends up behind
+ * the keyboard and the browser scrolls the whole page to compensate. Tracking the visual viewport
+ * keeps the sheet sitting right on top of the keyboard and the page underneath perfectly still.
+ */
+function useVisibleViewport(active: boolean) {
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!active || !vv) return;
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setBox({ top: vv.offsetTop, height: vv.height }));
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      setBox(null);
+    };
+  }, [active]);
+  return box;
+}
+
 export function Sheet({
   open,
   onClose,
   children,
   title,
   wide,
+  tall,
 }: {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   title?: ReactNode;
   wide?: boolean;
+  /** Fixed height on phones, so content changes inside (tabs, pickers) scroll instead of resizing the sheet. */
+  tall?: boolean;
 }) {
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const viewport = useVisibleViewport(open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -265,26 +299,30 @@ export function Sheet({
   }, [open, onClose]);
   if (!mounted || !open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
+    <div
+      className="fixed inset-x-0 top-0 z-50 flex h-dvh items-end justify-center transition-[height,top] duration-200 ease-out md:items-center"
+      style={viewport ? { top: viewport.top, height: viewport.height } : undefined}
+    >
       <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px] animate-fade" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         className={clsx(
-          "relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[26px] border border-line bg-surface animate-sheet md:rounded-[26px] md:animate-rise",
+          "relative flex max-h-[calc(100%-max(12px,env(safe-area-inset-top)))] w-full flex-col overflow-hidden rounded-t-[26px] border border-line bg-surface animate-sheet md:max-h-[92%] md:rounded-[26px] md:animate-rise",
+          tall && "h-[calc(100%-max(12px,env(safe-area-inset-top)))] md:h-auto",
           wide ? "md:max-w-2xl" : "md:max-w-md",
         )}
       >
-        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line md:hidden" />
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line md:hidden" />
         {title !== undefined && (
-          <div className="flex items-center justify-between px-5 pt-3 pb-1 md:pt-5">
+          <div className="flex shrink-0 items-center justify-between px-5 pt-3 pb-1 md:pt-5">
             <div className="text-lg font-bold">{title}</div>
             <button onClick={onClose} className="rounded-full p-1.5 text-muted hover:bg-surface-2 hover:text-text" aria-label="Close">
               <X className="size-5" />
             </button>
           </div>
         )}
-        <div className="overflow-y-auto">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
       </div>
     </div>,
     document.body,

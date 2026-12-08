@@ -233,7 +233,6 @@ function TradeFlow({ req, onClose }: { req: TradeRequest; onClose: () => void })
             <div className="relative">
               <span className="num pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-3xl text-faint">$</span>
               <input
-                autoFocus
                 inputMode="decimal"
                 value={collateral}
                 onChange={(e) => setCollateral(e.target.value.replace(/[^0-9.]/g, ""))}

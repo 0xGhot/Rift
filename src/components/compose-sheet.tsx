@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR, { mutate as globalMutate } from "swr";
 import { useRouter } from "next/navigation";
 import { BarChart3, MessageSquareText, Target, Vote } from "lucide-react";
@@ -21,7 +21,7 @@ const KINDS: { value: Kind; label: string; icon: typeof Target }[] = [
 export function ComposeSheetHost() {
   const { compose, close } = useSheets();
   return (
-    <Sheet open={Boolean(compose)} onClose={() => close("compose")} title="New callout" wide>
+    <Sheet open={Boolean(compose)} onClose={() => close("compose")} title="New callout" wide tall>
       {compose && <Composer init={compose} onDone={() => close("compose")} />}
     </Sheet>
   );
@@ -48,6 +48,13 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
   const [pOutcome, setPOutcome] = useState<"yes" | "no">(init.predictionOutcome ?? "yes");
   const [participationId, setParticipationId] = useState(init.participationId ?? "");
   const [pSearch, setPSearch] = useState("");
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  // Focus once the sheet has finished sliding in: focusing mid-animation makes phones scroll the page
+  // to chase the caret while the keyboard opens, which is the jump users see.
+  useEffect(() => {
+    const t = setTimeout(() => textRef.current?.focus({ preventScroll: true }), 360);
+    return () => clearTimeout(t);
+  }, []);
   const [media, setMedia] = useState("");
   const [busy, setBusy] = useState(false);
   const { markets } = usePerpMarkets();
@@ -102,7 +109,7 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
   }
 
   return (
-    <div className="space-y-4 px-5 pb-6 pt-2">
+    <div className="flex min-h-full flex-col gap-4 px-5 pt-2">
       <div className="scrollbar-none -mx-5 flex gap-2 overflow-x-auto px-5">
         {KINDS.map(({ value, label, icon: Icon }) => (
           <button
@@ -121,7 +128,7 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
       <div className="flex gap-3">
         {me && <Avatar src={me.avatar_url} name={me.username} size={38} />}
         <textarea
-          autoFocus
+          ref={textRef}
           value={content}
           onChange={(e) => setContent(e.target.value)}
           maxLength={2000}
@@ -276,7 +283,8 @@ function Composer({ init, onDone }: { init: ComposeRequest; onDone: () => void }
 
       <input value={media} onChange={(e) => setMedia(e.target.value)} placeholder="Chart / image link (https, optional)" className={cx(inputCls, "text-sm")} />
 
-      <div className="flex items-center justify-between">
+      {/* Pinned to the bottom of the sheet so Publish stays reachable above the keyboard. */}
+      <div className="sticky bottom-0 -mx-5 mt-auto flex items-center justify-between border-t border-line-soft bg-surface px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
         <span className="num text-[12px] text-faint">{content.length}/2000</span>
         <Button variant="primary" disabled={!valid} loading={busy} onClick={() => void submit()}>
           Publish
