@@ -54,6 +54,8 @@ export function usePhoenixActions() {
 }
 
 const MIN_SOL_FOR_FEES = 0.005;
+// Registering a Phoenix trader account locks ~0.0279 SOL as Solana account rent, once, plus fees.
+const PHOENIX_SETUP_SOL = 0.03;
 
 /** Live SOL balance of the signed-in wallet (network fees are paid in SOL). */
 function useSolBalance() {
@@ -193,6 +195,12 @@ function Receive({ onNext }: { onNext: () => void }) {
           <Fuel className={cx("mt-0.5 size-4 shrink-0", lowSol ? "text-warn" : "text-rift")} />
           <span>
             Also send a little <b className={lowSol ? "" : "text-text"}>SOL (about 0.01)</b> to pay network fees.{lowSol && " You don't have enough yet."}
+            {data?.account && !data.account.registered && (
+              <>
+                {" "}
+                To trade perps, make it <b className={lowSol ? "" : "text-text"}>about 0.035 SOL</b>: opening your Phoenix account locks about 0.028 SOL as Solana account rent, once.
+              </>
+            )}
           </span>
         </li>
       </ul>
@@ -268,7 +276,9 @@ function PhoenixTransfer({ mode, onDone }: { mode: "deposit" | "withdraw"; onDon
   const n = Number(amount);
   const max = mode === "deposit" ? (data?.walletUsdc ?? 0) : (acct?.withdrawable ?? 0);
   const valid = n > 0 && n <= max + 1e-9;
-  const lowSol = sol != null && sol < MIN_SOL_FOR_FEES;
+  const needsSetup = mode === "deposit" && Boolean(acct && !acct.registered);
+  const solNeeded = needsSetup ? PHOENIX_SETUP_SOL : MIN_SOL_FOR_FEES;
+  const lowSol = sol != null && sol < solNeeded;
 
   async function run() {
     try {
@@ -309,7 +319,7 @@ function PhoenixTransfer({ mode, onDone }: { mode: "deposit" | "withdraw"; onDon
           Max
         </button>
       </div>
-      {mode === "deposit" && acct && !acct.registered && (
+      {needsSetup && (
         <p className="flex gap-2 rounded-xl bg-rift-soft p-3 text-[13px] text-text">
           <Info className="mt-0.5 size-4 shrink-0 text-rift" />
           First deposit also creates your Phoenix trading account. Your wallet will ask you to sign twice. You stay in control of your funds.
@@ -324,10 +334,17 @@ function PhoenixTransfer({ mode, onDone }: { mode: "deposit" | "withdraw"; onDon
       {lowSol && (
         <p className="flex gap-2 rounded-xl bg-warn/10 p-3 text-[13px] text-warn">
           <Fuel className="mt-0.5 size-4 shrink-0" />
-          You need a little SOL (about 0.01) in your wallet to pay network fees.
+          {needsSetup ? (
+            <span>
+              Opening your Phoenix account locks about 0.028 SOL as Solana account rent, once. You need about {PHOENIX_SETUP_SOL} SOL in your wallet; you have {sol!.toFixed(4)}. Add about{" "}
+              {(Math.ceil((PHOENIX_SETUP_SOL - sol!) * 1000) / 1000).toFixed(3)} SOL to continue.
+            </span>
+          ) : (
+            "You need a little SOL (about 0.01) in your wallet to pay network fees."
+          )}
         </p>
       )}
-      <Button variant="primary" size="lg" className="w-full" disabled={!valid || !actions.ready} loading={Boolean(busy)} onClick={() => void run()}>
+      <Button variant="primary" size="lg" className="w-full" disabled={!valid || !actions.ready || (needsSetup && lowSol)} loading={Boolean(busy)} onClick={() => void run()}>
         {busy ?? (
           <>
             {mode === "deposit" ? <ArrowDownToLine className="size-4" /> : <ArrowUpFromLine className="size-4" />}

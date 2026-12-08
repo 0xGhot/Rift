@@ -30,7 +30,12 @@ export function toInstructions(ixs: SerializedIx[]): TransactionInstruction[] {
 const PRIORITY_MICROLAMPORTS = 10_000;
 const FALLBACK_UNITS = 400_000;
 
+/**
+ * Sizes the compute limit from a simulation. Also catches the commonest failure before the wallet
+ * is asked to sign: not enough SOL (fees, or rent for accounts the transaction creates).
+ */
 async function computeUnits(connection: Connection, payer: PublicKey, blockhash: string, instructions: TransactionInstruction[]) {
+  let sim;
   try {
     const probe = new VersionedTransaction(
       new TransactionMessage({
@@ -39,13 +44,28 @@ async function computeUnits(connection: Connection, payer: PublicKey, blockhash:
         instructions: [ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), ...instructions],
       }).compileToV0Message(),
     );
-    const sim = await connection.simulateTransaction(probe, { sigVerify: false, replaceRecentBlockhash: true });
-    const used = sim.value.unitsConsumed;
-    if (sim.value.err || !used) return FALLBACK_UNITS;
-    return Math.min(1_400_000, Math.ceil(used * 1.2) + 10_000);
+    sim = await connection.simulateTransaction(probe, { sigVerify: false, replaceRecentBlockhash: true });
   } catch {
     return FALLBACK_UNITS;
   }
+  const short = solShortfall(sim.value.logs);
+  if (short) throw new Error(short);
+  const used = sim.value.unitsConsumed;
+  if (sim.value.err || !used) return FALLBACK_UNITS;
+  return Math.min(1_400_000, Math.ceil(used * 1.2) + 10_000);
+}
+
+/** Reads the System Program's "insufficient lamports X, need Y" log into a plain message. */
+function solShortfall(logs: string[] | null | undefined): string | null {
+  for (const l of logs || []) {
+    const m = /insufficient lamports (\d+), need (\d+)/.exec(l);
+    if (!m) continue;
+    const need = Number(m[2]) / 1e9;
+    // The balance in the log is after the fee was taken; add a little headroom for fees.
+    const missing = Math.max(0, Number(m[2]) - Number(m[1])) / 1e9 + 0.002;
+    return `Not enough SOL. This step needs ${need.toFixed(4)} SOL in your wallet (plus fees). Add about ${(Math.ceil(missing * 1000) / 1000).toFixed(3)} SOL and try again.`;
+  }
+  return null;
 }
 
 export async function buildTx(connection: Connection, payer: PublicKey, ixs: SerializedIx[]) {
