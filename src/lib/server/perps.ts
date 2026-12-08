@@ -4,7 +4,7 @@ import { sql } from "./db";
 import { serverEnv } from "./env";
 import { HttpError } from "./http";
 import { notify } from "./posts";
-import { getPositions, getPerpMarket, PHOENIX_PROGRAM_ID } from "@/lib/phoenix/server";
+import { getDayMarks, getPositions, getPerpMarket, PHOENIX_PROGRAM_ID } from "@/lib/phoenix/server";
 import type { PhoenixPositionSummary } from "@/lib/phoenix/types";
 import { rpc, verifyTransaction } from "@/lib/solana/verify";
 
@@ -43,16 +43,14 @@ async function assertTxOwner(userId: string, signature: string) {
 
 const sizeOf = (p: PhoenixPositionSummary) => Math.max(0, Number(p.entrySize) - Number(p.exitSize || 0));
 
+/** One look at Phoenix's indexed open positions for a market and side (newest first). */
 async function findOpenPosition(wallet: string, symbol: string, direction: "long" | "short") {
-  for (let i = 0; i < 6; i++) {
-    const open = await getPositions(wallet, "open");
-    const hit = open
+  const open = await getPositions(wallet, "open");
+  return (
+    open
       .filter((p) => p.marketSymbol.replace(/-PERP$/, "") === symbol && p.side === direction)
-      .sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt))[0];
-    if (hit) return hit;
-    await new Promise((r) => setTimeout(r, 1500));
-  }
-  return null;
+      .sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt))[0] ?? null
+  );
 }
 
 export type OpenIntent = {
@@ -64,11 +62,15 @@ export type OpenIntent = {
   stopLoss?: number | null;
   postId?: string | null;
   copiedFromPostId?: string | null;
+  /** Margin as a share of the trader's available balance at open. */
+  riskPct?: number | null;
 };
 
 /**
- * Verifies an opened position end to end: the transaction succeeded on-chain,
- * was signed by the user and hit Phoenix, and Phoenix reports the position.
+ * Records an opened position once its transaction is confirmed on-chain, signed by the user and
+ * routed through Phoenix. Phoenix's position indexer trails the chain by seconds, so this takes a
+ * single look for the position: if it isn't indexed yet the trade is recorded from the intent and
+ * the mark price, and syncUserTrades links it to the Phoenix position (real entry, size, id) later.
  * Idempotent on signature.
  */
 export async function confirmOpen(user: { id: string; wallet_address: string }, signature: string, intent: OpenIntent) {
@@ -76,24 +78,39 @@ export async function confirmOpen(user: { id: string; wallet_address: string }, 
   const existing = await sql<{ id: string }[]>`select id from trades where execution_id = ${signature}`;
   if (existing[0]) return { status: "verified" as const, tradeId: existing[0].id };
 
-  await verifyTransaction(signature, user.wallet_address, [PHOENIX_PROGRAM_ID]);
+  const verified = await verifyTransaction(signature, user.wallet_address, [PHOENIX_PROGRAM_ID]);
   await recordTx(user.id, signature, "perp_open", "phoenix", "confirmed", intent);
 
   const market = await getPerpMarket(intent.symbol);
-  const pos = await findOpenPosition(user.wallet_address, market.symbol, intent.direction);
-  if (!pos) return { status: "indexing" as const };
+  const pos = await findOpenPosition(user.wallet_address, market.symbol, intent.direction).catch(() => null);
 
-  const size = sizeOf(pos);
-  const entry = Number(pos.avgEntryPrice);
-  const notional = size * entry;
-
-  // Same Phoenix position already tracked → this was an increase; refresh the row.
-  const tracked = await sql<{ id: string }[]>`select id from trades where provider_position_id = ${pos.positionId}`;
-  if (tracked[0]) {
-    await sql`update trades set size_base = ${size}, entry_price = ${entry}, position_size = ${notional},
-              collateral = collateral + ${intent.collateral}, updated_at = now() where id = ${tracked[0].id}`;
-    return { status: "verified" as const, tradeId: tracked[0].id };
+  // Adding to a position RIFT already tracks (Phoenix keeps one isolated position per market and side).
+  const tracked = pos
+    ? (await sql<{ id: string }[]>`select id from trades where provider_position_id = ${pos.positionId}`)[0]
+    : (await sql<{ id: string }[]>`
+        select id from trades where user_id = ${user.id} and market_id = ${market.symbol} and direction = ${intent.direction}
+          and status = 'open' and provider_position_id is null order by opened_at desc limit 1`)[0];
+  if (tracked) {
+    if (pos) {
+      const size = sizeOf(pos);
+      const entry = Number(pos.avgEntryPrice);
+      await sql`update trades set size_base = ${size}, entry_price = ${entry}, position_size = ${size * entry},
+                collateral = collateral + ${intent.collateral}, updated_at = now() where id = ${tracked.id}`;
+    } else {
+      await sql`update trades set collateral = collateral + ${intent.collateral},
+                position_size = position_size + ${intent.collateral * intent.leverage}, updated_at = now() where id = ${tracked.id}`;
+    }
+    return { status: "verified" as const, tradeId: tracked.id };
   }
+
+  // Not indexed yet: estimate from the mark until sync replaces it with Phoenix's fill.
+  const mark = market.markPrice ?? 0;
+  const estNotional = intent.collateral * intent.leverage;
+  const entry = pos ? Number(pos.avgEntryPrice) : mark;
+  const size = pos ? sizeOf(pos) : mark > 0 ? estNotional / mark : null;
+  const notional = pos ? sizeOf(pos) * Number(pos.avgEntryPrice) : estNotional;
+  const openedAt = pos?.openedAt ?? (verified.blockTime ? new Date(verified.blockTime * 1000).toISOString() : new Date().toISOString());
+  const riskPct = intent.riskPct != null && intent.riskPct > 0 ? Math.min(1, intent.riskPct) : null;
 
   let copiedFrom: { id: string; user_id: string; thesis_id: string | null } | null = null;
   if (intent.copiedFromPostId) {
@@ -113,10 +130,10 @@ export async function confirmOpen(user: { id: string; wallet_address: string }, 
     const [t] = await tx<{ id: string }[]>`
       insert into trades (user_id, post_id, thesis_id, copied_from_post_id, market_id, direction, execution_id,
         provider_position_id, subaccount_index, position_size, size_base, collateral, leverage, entry_price,
-        take_profit, stop_loss, status, opened_at)
+        take_profit, stop_loss, risk_pct, status, opened_at)
       values (${user.id}, ${thesisId ? (intent.postId ?? null) : null}, ${thesisId}, ${copiedFrom?.id ?? null}, ${market.symbol}, ${intent.direction}, ${signature},
-        ${pos.positionId}, ${pos.subaccountIndex}, ${notional}, ${size}, ${intent.collateral}, ${intent.leverage}, ${entry},
-        ${intent.takeProfit ?? null}, ${intent.stopLoss ?? null}, 'open', ${pos.openedAt})
+        ${pos?.positionId ?? null}, ${pos?.subaccountIndex ?? null}, ${notional}, ${size}, ${intent.collateral}, ${intent.leverage}, ${entry},
+        ${intent.takeProfit ?? null}, ${intent.stopLoss ?? null}, ${riskPct}, 'open', ${openedAt})
       returning id`;
 
     // Creator attribution: only for verified copies of someone else's callout, only when RIFT charges a builder fee.
@@ -137,7 +154,7 @@ export async function confirmOpen(user: { id: string; wallet_address: string }, 
   if (copiedFrom && copiedFrom.user_id !== user.id) {
     await notify(copiedFrom.user_id, user.id, "copy_executed", copiedFrom.id);
   }
-  return { status: "verified" as const, tradeId };
+  return { status: "verified" as const, tradeId, linked: Boolean(pos) };
 }
 
 export async function confirmClose(user: { id: string; wallet_address: string }, signature: string, tradeId: string) {
@@ -154,18 +171,26 @@ export async function confirmClose(user: { id: string; wallet_address: string },
   return { status: synced.includes(tradeId) ? ("verified" as const) : ("indexing" as const) };
 }
 
+/** Closes the user didn't make themselves: worth a notification. Manual closes and flips are not. */
+const NOTIFY_REASONS = new Set(["takeProfit", "stopLoss", "liquidated", "adl"]);
+// A trade recorded on confirmation whose position Phoenix never reports was not filled.
+const UNFILLED_AFTER_MS = 60 * 60_000;
+
 /**
- * Reconciles RIFT's open trades with Phoenix. Positions that Phoenix reports
- * as closed (manual close, TP/SL, liquidation, ADL) are finalized with
- * Phoenix's realized PnL, exit price and fees. Returns closed trade ids.
+ * Reconciles RIFT's open trades with Phoenix. Trades recorded before Phoenix indexed them are
+ * linked to their position. Positions that Phoenix reports as closed (manual close, TP/SL,
+ * liquidation, ADL) are finalized with Phoenix's realized PnL, exit price, fees and close reason.
+ * Safe to run concurrently: each close is applied, and notified, once. Returns closed trade ids.
  */
 export async function syncUserTrades(userId: string, wallet: string, attempts = 1): Promise<string[]> {
-  const open = await sql<{ id: string; provider_position_id: string | null; market_id: string; direction: string; post_id: string | null }[]>`
-    select id, provider_position_id, market_id, direction, post_id from trades where user_id = ${userId} and status = 'open'`;
+  const open = await sql<{ id: string; provider_position_id: string | null; market_id: string; direction: string; opened_at: Date }[]>`
+    select id, provider_position_id, market_id, direction, opened_at from trades where user_id = ${userId} and status = 'open'`;
   if (!open.length) return [];
   const closedIds: string[] = [];
   for (let i = 0; i < attempts; i++) {
     const [openPos, closedPos] = await Promise.all([getPositions(wallet, "open"), getPositions(wallet, "closed")]);
+    await linkUnindexed(userId, open, [...openPos, ...closedPos]);
+    if (i === 0) await backfillCloseReasons(userId, closedPos);
     const openSet = new Set(openPos.map((p) => p.positionId));
     const closedMap = new Map(closedPos.map((p) => [p.positionId, p]));
     for (const t of open) {
@@ -181,16 +206,90 @@ export async function syncUserTrades(userId: string, wallet: string, attempts = 
       const c = closedMap.get(t.provider_position_id);
       if (!c || openSet.has(t.provider_position_id)) continue;
       const status = c.closeReason === "liquidated" ? "liquidated" : "closed";
-      await sql`
+      const updated = await sql`
         update trades set status = ${status}, exit_price = ${c.avgExitPrice != null ? Number(c.avgExitPrice) : null},
-          realized_pnl = ${Number(c.netPnl)}, fees = ${Number(c.fees)}, closed_at = ${c.closedAt ?? new Date().toISOString()},
-          updated_at = now()
-        where id = ${t.id} and status = 'open'`;
+          realized_pnl = ${Number(c.netPnl)}, fees = ${Number(c.fees)}, close_reason = ${c.closeReason ?? null},
+          closed_at = ${c.closedAt ?? new Date().toISOString()}, updated_at = now()
+        where id = ${t.id} and status = 'open' returning id`;
+      // Another request may have closed it first; only the one that did notifies.
+      if (!updated.length) continue;
       closedIds.push(t.id);
-      await notify(userId, null, "position_event", t.id);
+      if (c.closeReason && NOTIFY_REASONS.has(c.closeReason)) await notify(userId, null, "position_event", t.id);
     }
     if (closedIds.length || i === attempts - 1) break;
     await new Promise((r) => setTimeout(r, 2000));
   }
   return closedIds;
+}
+
+/** Fills in Phoenix's close reason on closed trades recorded before RIFT stored it. */
+async function backfillCloseReasons(userId: string, closed: PhoenixPositionSummary[]) {
+  const known = closed.filter((p) => p.closeReason);
+  if (!known.length) return;
+  await sql`
+    update trades t set close_reason = v.reason
+    from unnest(${known.map((p) => p.positionId)}::text[], ${known.map((p) => p.closeReason!)}::text[]) as v(pid, reason)
+    where t.user_id = ${userId} and t.status <> 'open' and t.close_reason is null and t.provider_position_id = v.pid`;
+}
+
+/** Links trades recorded at confirmation to the Phoenix position they opened, once it is indexed. */
+async function linkUnindexed(
+  userId: string,
+  open: { id: string; provider_position_id: string | null; market_id: string; direction: string; opened_at: Date }[],
+  positions: PhoenixPositionSummary[],
+) {
+  const unlinked = open.filter((t) => !t.provider_position_id);
+  if (!unlinked.length) return;
+  const tracked = new Set(
+    (await sql<{ p: string }[]>`select provider_position_id as p from trades where user_id = ${userId} and provider_position_id is not null`).map((r) => r.p),
+  );
+  for (const t of unlinked) {
+    const since = new Date(t.opened_at).getTime() - 2 * 60_000;
+    const match = positions
+      .filter((p) => !tracked.has(p.positionId) && p.marketSymbol.replace(/-PERP$/, "") === t.market_id && p.side === t.direction && Date.parse(p.openedAt) >= since)
+      .sort((a, b) => Date.parse(a.openedAt) - Date.parse(b.openedAt))[0];
+    if (!match) {
+      if (Date.now() - new Date(t.opened_at).getTime() > UNFILLED_AFTER_MS) {
+        await sql`delete from trades where id = ${t.id} and provider_position_id is null and status = 'open'`;
+      }
+      continue;
+    }
+    try {
+      const size = sizeOf(match);
+      const entry = Number(match.avgEntryPrice);
+      const linked = await sql`
+        update trades set provider_position_id = ${match.positionId}, subaccount_index = ${match.subaccountIndex},
+          opened_at = ${match.openedAt}, updated_at = now(),
+          size_base = coalesce(${size || null}, size_base), entry_price = ${entry}, position_size = coalesce(${size ? size * entry : null}, position_size)
+        where id = ${t.id} and provider_position_id is null returning id`;
+      if (linked.length) {
+        t.provider_position_id = match.positionId;
+        tracked.add(match.positionId);
+      }
+    } catch {
+      /* a concurrent sync linked this position first */
+    }
+  }
+}
+
+/**
+ * Account PnL over the last 24 hours, across every Phoenix position (not only RIFT's):
+ * realized on positions closed in the window, plus the unrealized move since the later of
+ * open time and 24h ago. `pct` is relative to equity at the start of the window.
+ */
+export async function dayPnl(wallet: string, equity: number) {
+  const since = Date.now() - 86_400_000;
+  const [open, closed, marks] = await Promise.all([getPositions(wallet, "open"), getPositions(wallet, "closed", 1), getDayMarks()]);
+  let realized = 0;
+  for (const p of closed) if (p.closedAt && Date.parse(p.closedAt) >= since) realized += Number(p.netPnl) || 0;
+  let unrealized = 0;
+  for (const p of open) {
+    const m = marks[p.marketSymbol.replace(/-PERP$/, "")];
+    if (!m) continue;
+    const ref = Date.parse(p.openedAt) >= since || m.prevDay == null ? Number(p.avgEntryPrice) : m.prevDay;
+    unrealized += (p.side === "long" ? 1 : -1) * sizeOf(p) * (m.mark - ref);
+  }
+  const pnl = realized + unrealized;
+  const base = equity - pnl;
+  return { pnl, realized, unrealized, pct: base > 0.01 ? pnl / base : null };
 }

@@ -3,7 +3,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import useSWR from "swr";
-import { Bell, CandlestickChart, CheckCircle2, ChevronLeft, Layers, LineChart, Maximize2, Share, Star } from "lucide-react";
+import { ArrowUpRight, Bell, CandlestickChart, ChevronLeft, Layers, LineChart, Maximize2, Share, Star } from "lucide-react";
 import { PriceChart, type Level, type Pin } from "@/components/chart";
 import { Feed } from "@/components/feed";
 import { RiftMeter } from "@/components/post";
@@ -243,9 +243,15 @@ export default function MarketPage() {
                         {p.direction}
                       </Chip>
                       <span className="num text-faint">@ {fmtPrice(p.entry_price)}</span>
-                      <a href={solscanTx(p.execution_id)} target="_blank" rel="noreferrer" className="text-rift" aria-label="Verified execution">
-                        <CheckCircle2 className="size-3.5" />
-                      </a>
+                      {p.post_id ? (
+                        <Link href={`/post/${p.post_id}`} className="rounded-full p-0.5 text-rift hover:bg-surface-2" aria-label="Go to play">
+                          <ArrowUpRight className="size-4" />
+                        </Link>
+                      ) : (
+                        <a href={solscanTx(p.execution_id)} target="_blank" rel="noreferrer" className="rounded-full p-0.5 text-rift hover:bg-surface-2" aria-label="Go to transaction">
+                          <ArrowUpRight className="size-4" />
+                        </a>
+                      )}
                     </div>
                   </div>
                   <div className="text-right">

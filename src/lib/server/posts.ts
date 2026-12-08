@@ -102,7 +102,7 @@ export async function queryFeed(q: FeedQuery): Promise<{ posts: FeedPost[]; next
         'entry_price', tr.entry_price, 'exit_price', tr.exit_price, 'realized_pnl', tr.realized_pnl,
         'fees', tr.fees, 'status', tr.status, 'execution_id', tr.execution_id,
         'close_signature', tr.close_signature, 'opened_at', tr.opened_at, 'closed_at', tr.closed_at,
-        'take_profit', tr.take_profit, 'stop_loss', tr.stop_loss
+        'take_profit', tr.take_profit, 'stop_loss', tr.stop_loss, 'risk_pct', tr.risk_pct, 'close_reason', tr.close_reason
       ) end as trade,
       case when pr.id is null then null else json_build_object(
         'id', pr.id, 'provider', pr.provider, 'provider_market_id', pr.provider_market_id,

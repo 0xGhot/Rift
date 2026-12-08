@@ -165,6 +165,14 @@ export async function getMarkPrices(): Promise<Record<string, number>> {
   return out;
 }
 
+/** Current mark and the mark 24h ago, per market. */
+export async function getDayMarks(): Promise<Record<string, { mark: number; prevDay: number | null }>> {
+  const stats = await getStats();
+  const out: Record<string, { mark: number; prevDay: number | null }> = {};
+  for (const [sym, s] of stats) out[sym] = { mark: s.mark_price, prevDay: s.prev_day_mark_price || null };
+  return out;
+}
+
 export function normalizeSymbol(symbol: string) {
   const s = symbol.toUpperCase().replace(/-PERP$/, "");
   if (!/^[A-Z0-9]{1,20}$/.test(s)) throw new HttpError(400, "Invalid market symbol.");
@@ -255,10 +263,10 @@ export async function getTraderAccount(wallet: string): Promise<TraderAccountSta
   };
 }
 
-export async function getPositions(wallet: string, status: "open" | "closed"): Promise<PhoenixPositionSummary[]> {
+export async function getPositions(wallet: string, status: "open" | "closed", maxPages = 5): Promise<PhoenixPositionSummary[]> {
   const out: PhoenixPositionSummary[] = [];
   let cursor: string | null = null;
-  for (let page = 0; page < 5; page++) {
+  for (let page = 0; page < maxPages; page++) {
     const q = new URLSearchParams({ traderPdaIndex: "0", status, limit: "50" });
     if (cursor) q.set("cursor", cursor);
     const body = await phoenixFetch<{ data: PhoenixPositionSummary[]; hasMore: boolean; nextCursor?: string | null }>(

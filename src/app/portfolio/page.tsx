@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { useSolana } from "@/components/wallet";
 import { ArrowDownToLine, ArrowUpFromLine, ExternalLink, Gift, Pencil, Wallet } from "lucide-react";
@@ -19,12 +20,14 @@ import type { SerializedIx } from "@/lib/phoenix/types";
 import type { PredictionPosition } from "@/lib/predictions/types";
 
 type TabKey = "overview" | "positions" | "history" | "rewards";
+const TABS: TabKey[] = ["overview", "positions", "history", "rewards"];
 type TradeRow = Trade & { post_id: string | null; copied_from_post_id: string | null };
 type External = { positionId: string; marketSymbol: string; side: string; size: number; entry: number };
 
 export default function PortfolioPage() {
   const { me, openConnect } = useAuth();
-  const [tab, setTab] = useState<TabKey>("overview");
+  const asked = useSearchParams().get("tab");
+  const [tab, setTab] = useState<TabKey>(TABS.includes(asked as TabKey) ? (asked as TabKey) : "overview");
   if (!me)
     return (
       <>

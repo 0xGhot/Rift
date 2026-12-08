@@ -44,12 +44,14 @@ const isActive = (path: string, href: string) => (href === "/" ? path === "/" : 
 
 export function useAccount() {
   const { me } = useAuth();
-  return useSWR<{ account: TraderAccountStatus; walletUsdc: number }>(me ? "/api/perps/account" : null, {
+  return useSWR<{ account: TraderAccountStatus; walletUsdc: number; day: DayPnl | null }>(me ? "/api/perps/account" : null, {
     refreshInterval: 20_000,
   });
 }
 
-/** Compact account header: balance, PnL, deposit, notifications. */
+export type DayPnl = { pnl: number; realized: number; unrealized: number; pct: number | null };
+
+/** Compact account header: balance, 24h PnL, deposit, notifications. */
 export function AccountBar() {
   const { me } = useAuth();
   const { data, error } = useAccount();
@@ -73,10 +75,16 @@ export function AccountBar() {
         {acct ? (
           <>
             <div className="num text-[20px] font-bold leading-tight">{fmtUsd(acct.portfolioValue)}</div>
-            <div className="flex items-center gap-1.5 text-[12px]">
-              <span className="text-faint">Phoenix</span>
-              <span className={cx("num font-semibold", pnlColor(acct.unrealizedPnl))}>{fmtUsd(acct.unrealizedPnl, { sign: true })} uPnL</span>
-            </div>
+            {data?.day && (
+              <div
+                className={cx("num flex items-center gap-1.5 text-[12px] font-semibold", pnlColor(data.day.pnl))}
+                title={`24h: ${fmtUsd(data.day.realized, { sign: true })} realized, ${fmtUsd(data.day.unrealized, { sign: true })} unrealized`}
+              >
+                <span>{fmtUsd(data.day.pnl, { sign: true })}</span>
+                {data.day.pct != null && <span>({fmtPct(data.day.pct, { sign: true })})</span>}
+                <span className="font-normal text-faint">24h</span>
+              </div>
+            )}
           </>
         ) : error ? (
           <div className="text-[13px] text-muted">Balance unavailable</div>

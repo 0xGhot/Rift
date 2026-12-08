@@ -464,6 +464,8 @@ export type TradeRequest = {
   presetLeverage?: number | null;
   presetTp?: number | null;
   presetSl?: number | null;
+  /** Margin as a share of available balance, from the caller's trade. */
+  presetCollateralPct?: number | null;
 };
 export type PredictRequest = { ticker: string; outcome: "yes" | "no" };
 export type ComposeRequest = {

@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { mutate as globalMutate } from "swr";
-import { CheckCircle2, Copy, Eye, Flag, Heart, Link2, MessageCircle, MoreHorizontal, Repeat2, Share, Trash2, Users } from "lucide-react";
-import { useAuth, useSheets } from "./providers";
+import { CheckCircle2, Eye, Flag, Heart, Link2, MessageCircle, MoreHorizontal, Repeat2, Share, Trash2, Users, Zap } from "lucide-react";
+import { useAuth, useSheets, type TradeRequest } from "./providers";
 import { Avatar, Verified, MarketIcon, Chip, cx, useToast, Sheet, Button } from "./ui";
 import { api } from "@/lib/client/api";
 import { useMarks, usePerpMarkets } from "@/lib/client/hooks";
@@ -414,23 +414,7 @@ export function PostCard({ post: initial, detail, onRemoved }: { post: FeedPost;
                 <Users className="size-[15px]" /> <span className="num">{post.copy_count}</span>
               </span>
             )}
-            {canCopy && (
-              <button
-                onClick={() =>
-                  openTrade({
-                    symbol: symbol!,
-                    direction: post.trade?.direction ?? post.thesis!.direction,
-                    copyFrom: post,
-                    presetLeverage: post.trade?.leverage ?? post.thesis?.leverage ?? null,
-                    presetTp: latestUpdate(post.thesis, "target_price") ?? post.thesis?.target_price ?? null,
-                    presetSl: latestUpdate(post.thesis, "stop_loss") ?? post.thesis?.stop_loss ?? null,
-                  })
-                }
-                className="ml-auto flex items-center gap-1.5 rounded-full border border-rift/40 bg-rift-soft px-3 py-1.5 text-[13px] font-bold text-text transition hover:bg-rift/25"
-              >
-                <Copy className="size-3.5" /> Copy
-              </button>
-            )}
+            {canCopy && <CopyTradeButton post={post} symbol={symbol!} onCopy={openTrade} />}
           </div>
         </div>
       </div>
@@ -464,6 +448,37 @@ export function PostCard({ post: initial, detail, onRemoved }: { post: FeedPost;
       </Sheet>
       <ReportSheet open={reportOpen} onClose={() => setReportOpen(false)} postId={post.id} />
     </article>
+  );
+}
+
+/** One tap: opens the trade sheet on Review with the caller's setup (size share, leverage, TP, SL). */
+function CopyTradeButton({ post, symbol, onCopy }: { post: FeedPost; symbol: string; onCopy: (r: TradeRequest) => void }) {
+  const direction = post.trade?.direction ?? post.thesis!.direction;
+  const leverage = post.trade?.leverage ?? post.thesis?.leverage ?? null;
+  const long = direction === "long";
+  return (
+    <button
+      onClick={() =>
+        onCopy({
+          symbol,
+          direction,
+          copyFrom: post,
+          presetLeverage: leverage,
+          presetTp: latestUpdate(post.thesis, "target_price") ?? post.thesis?.target_price ?? post.trade?.take_profit ?? null,
+          presetSl: latestUpdate(post.thesis, "stop_loss") ?? post.thesis?.stop_loss ?? post.trade?.stop_loss ?? null,
+          presetCollateralPct: post.trade?.risk_pct ?? null,
+        })
+      }
+      aria-label={`Copy this ${direction}`}
+      className={cx(
+        "ml-auto flex items-center gap-1.5 rounded-full py-1.5 pl-2.5 pr-3 text-[13px] font-bold transition active:scale-95",
+        long ? "bg-bull text-[#04140d] hover:brightness-110" : "bg-bear text-[#1a0308] hover:brightness-110",
+      )}
+    >
+      <Zap className="size-3.5 fill-current" />
+      Copy {leverage ? `${Math.round(leverage)}x ` : ""}
+      {long ? "long" : "short"}
+    </button>
   );
 }
 

@@ -26,5 +26,8 @@ export const serverEnv = {
   // Jupiter prediction markets. The key is optional (keyless works at a low rate limit).
   jupiterApiKey: () => process.env.JUPITER_API_KEY || null,
   jupiterPredictionUrl: () => process.env.JUPITER_PREDICTION_URL || "https://api.jup.ag/prediction/v1",
+  // Supabase Storage for uploaded images (server-only key).
+  supabaseUrl: () => required("SUPABASE_URL").replace(/\/$/, ""),
+  supabaseSecretKey: () => required("SUPABASE_SECRET_KEY"),
   adminWallets: () => (process.env.ADMIN_WALLETS || "").split(",").map((s) => s.trim()).filter(Boolean),
 };

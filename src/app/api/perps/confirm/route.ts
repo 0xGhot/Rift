@@ -21,6 +21,7 @@ const Body = z.discriminatedUnion("kind", [
       stopLoss: z.number().positive().nullable().optional(),
       postId: z.string().uuid().nullable().optional(),
       copiedFromPostId: z.string().uuid().nullable().optional(),
+      riskPct: z.number().min(0).max(1).nullable().optional(),
     }),
   }),
   z.object({ kind: z.literal("close"), signature: Sig, tradeId: z.string().uuid() }),

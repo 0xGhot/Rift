@@ -44,6 +44,10 @@ export type Trade = {
   closed_at: string | null;
   take_profit: number | null;
   stop_loss: number | null;
+  /** Margin as a share of the trader's available balance at open. */
+  risk_pct?: number | null;
+  /** Phoenix's reason: closed | takeProfit | stopLoss | liquidated | adl | reversed. */
+  close_reason?: string | null;
 };
 
 export type PredictionRef = {
@@ -135,4 +139,23 @@ export type NotificationItem = {
   read_at: string | null;
   created_at: string;
   actor: Author | null;
+  /** What the notification is about; shape depends on `type`. */
+  detail: NotificationDetail | null;
+};
+
+export type NotificationDetail = {
+  market?: string | null;
+  direction?: "long" | "short" | null;
+  leverage?: number | null;
+  status?: string | null;
+  close_reason?: string | null;
+  pnl?: number | null;
+  collateral?: number | null;
+  exit_price?: number | null;
+  size?: number | null;
+  excerpt?: string | null;
+  post_id?: string | null;
+  title?: string | null;
+  outcome?: string | null;
+  result?: string | null;
 };
