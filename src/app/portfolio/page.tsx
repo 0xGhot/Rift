@@ -348,7 +348,7 @@ function History() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[14px]">
                 <span className="font-semibold">{t.market_id}</span>
-                <Chip tone={t.direction === "long" ? "bull" : "bear"}>{t.direction} {t.leverage ?? ""}x</Chip>
+                <Chip tone={t.direction === "long" ? "bull" : "bear"}>{t.direction === "long" ? "Long" : "Short"} {t.leverage ?? ""}x</Chip>
                 {t.status === "liquidated" && <Chip tone="warn">Liquidated</Chip>}
               </div>
               <div className="num text-[12px] text-faint">

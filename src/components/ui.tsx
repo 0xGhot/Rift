@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, BadgeCheck, Loader2, X } from "lucide-react";
+import { usePerpMarkets } from "@/lib/client/hooks";
 
 export { clsx as cx };
 const noopSubscribe = () => () => {};
@@ -80,16 +81,21 @@ function hash(s: string) {
   return Math.abs(h);
 }
 
+/** Market logo. Without `src` it looks the logo up from the (shared, cached) market list. */
 export function MarketIcon({ src, symbol, size = 36 }: { src?: string | null; symbol: string; size?: number }) {
   const h = hash(symbol);
+  const { markets } = usePerpMarkets();
+  const [broken, setBroken] = useState<string | null>(null);
+  const sym = symbol.replace(/-PERP$/i, "").toUpperCase();
+  const logo = src ?? markets.find((m) => m.symbol.toUpperCase() === sym)?.logoUri ?? null;
   return (
     <span
       className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[30%] bg-surface-3 font-bold"
       style={{ width: size, height: size, fontSize: size * 0.32, color: `hsl(${h % 360} 70% 70%)` }}
     >
-      {src ? (
+      {logo && broken !== logo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="size-full object-cover" />
+        <img src={logo} alt="" className="size-full object-cover" onError={() => setBroken(logo)} />
       ) : (
         symbol.slice(0, 3)
       )}
