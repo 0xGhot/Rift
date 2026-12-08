@@ -25,15 +25,39 @@ export function toInstructions(ixs: SerializedIx[]): TransactionInstruction[] {
   );
 }
 
+// Priority fee per compute unit. The fee is price × the requested limit, so the limit is sized to
+// what the transaction actually uses (≈0.001–0.003 SOL) instead of a flat 800k units (≈0.02 SOL).
+const PRIORITY_MICROLAMPORTS = 10_000;
+const FALLBACK_UNITS = 400_000;
+
+async function computeUnits(connection: Connection, payer: PublicKey, blockhash: string, instructions: TransactionInstruction[]) {
+  try {
+    const probe = new VersionedTransaction(
+      new TransactionMessage({
+        payerKey: payer,
+        recentBlockhash: blockhash,
+        instructions: [ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), ...instructions],
+      }).compileToV0Message(),
+    );
+    const sim = await connection.simulateTransaction(probe, { sigVerify: false, replaceRecentBlockhash: true });
+    const used = sim.value.unitsConsumed;
+    if (sim.value.err || !used) return FALLBACK_UNITS;
+    return Math.min(1_400_000, Math.ceil(used * 1.2) + 10_000);
+  } catch {
+    return FALLBACK_UNITS;
+  }
+}
+
 export async function buildTx(connection: Connection, payer: PublicKey, ixs: SerializedIx[]) {
   const instructions = toInstructions(ixs);
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   if (!ixs.some((i) => i.programId === COMPUTE_BUDGET)) {
+    const units = await computeUnits(connection, payer, blockhash, instructions);
     instructions.unshift(
-      ComputeBudgetProgram.setComputeUnitLimit({ units: 800_000 }),
-      ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 25_000 }),
+      ComputeBudgetProgram.setComputeUnitLimit({ units }),
+      ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICROLAMPORTS }),
     );
   }
-  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const message = new TransactionMessage({ payerKey: payer, recentBlockhash: blockhash, instructions }).compileToV0Message();
   return { tx: new VersionedTransaction(message), blockhash, lastValidBlockHeight };
 }
