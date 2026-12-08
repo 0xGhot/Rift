@@ -77,7 +77,8 @@ See [.env.example](.env.example) for every variable. The ones that matter:
 | `DATABASE_URL` | yes | Use the Supabase transaction-pooler URI in production. |
 | `SESSION_SECRET` | yes | At least 32 characters. |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | yes | From [dashboard.privy.io](https://dashboard.privy.io). Without it the app browses but nobody can sign in. |
-| `NEXT_PUBLIC_SOLANA_RPC_URL` / `SOLANA_RPC_URL` | yes | Use a dedicated mainnet RPC in production; the public endpoint rate-limits. |
+| `SOLANA_RPC_URL` | recommended | Mainnet RPC used by the server and, through the `/api/rpc` proxy, by the browser, so its key never reaches the client. Use a dedicated RPC (Helius etc.) in production; the public endpoint rate-limits. |
+| `NEXT_PUBLIC_SOLANA_RPC_URL` | no | Fallback for `SOLANA_RPC_URL`, and the websocket endpoint. |
 | `JUPITER_API_KEY` | recommended | From [developers.jup.ag/portal](https://developers.jup.ag/portal). Predictions work without it, but keyless access is limited to 0.5 requests a second for the whole server. |
 | `PHOENIX_BUILDER_AUTHORITY`, `PHOENIX_BUILDER_FEE_COLLECTOR_TRADER`, `PHOENIX_BUILDER_FEE_BPS` | for creator rewards | A Flight builder code from flight.phoenix.trade. Without it, trading works and copies are still tracked, but rewards don't accrue. |
 | `ADMIN_WALLETS` | optional | Comma-separated wallet addresses that get admin access. |

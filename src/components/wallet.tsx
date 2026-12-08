@@ -24,8 +24,10 @@ import { Connection, PublicKey, VersionedTransaction } from "@solana/web3.js";
 import { useMe } from "@/lib/client/hooks";
 import type { SignTx } from "@/lib/client/tx";
 
-const RPC = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
-const WSS = RPC.replace(/^http/, "ws");
+// Browser RPC goes through our own /api/rpc proxy: the public mainnet endpoint rejects browser
+// origins with 403, and a paid endpoint's key stays on the server (SOLANA_RPC_URL).
+const RPC = typeof window === "undefined" ? "http://localhost/api/rpc" : `${window.location.origin}/api/rpc`;
+const WSS = (process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com").replace(/^http/, "ws");
 const PRIVY_APP_ID = (process.env.NEXT_PUBLIC_PRIVY_APP_ID || "").trim();
 // Privy throws during render on a malformed ID (they are always 25 characters), which would take down every page.
 const PRIVY_READY = PRIVY_APP_ID.length === 25;
@@ -35,7 +37,7 @@ if (PRIVY_APP_ID && !PRIVY_READY && typeof window !== "undefined") {
 const PRIVY_CLIENT_ID = process.env.NEXT_PUBLIC_PRIVY_CLIENT_ID || undefined;
 
 /** One shared RPC connection for reads, sends and confirmations. */
-export const connection = new Connection(RPC, "confirmed");
+export const connection = new Connection(RPC, { commitment: "confirmed", wsEndpoint: WSS });
 
 export type ConnectMethod = "solflare" | "wallet" | "email";
 export type WalletInfo = { address: string; name: string; icon: string | null; embedded: boolean };

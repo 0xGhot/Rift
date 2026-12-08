@@ -9,7 +9,7 @@ import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, CandlestickChart, Check, 
 import { Sheet, Button, Segmented, Skeleton, inputCls, useToast, cx } from "./ui";
 import { useAccount } from "./shell";
 import { api } from "@/lib/client/api";
-import { buildTx, signAndSend, toBase64, friendlyTxError } from "@/lib/client/tx";
+import { buildTx, signAndSend, toBase64, friendlyTxError, confirmSignature } from "@/lib/client/tx";
 import { fmtUsd, solscanTx } from "@/lib/format";
 import type { SerializedIx } from "@/lib/phoenix/types";
 
@@ -29,7 +29,7 @@ export function usePhoenixActions() {
     const { tx } = await buildTx(connection, publicKey, built.instructions);
     const signed = await signTransaction(tx);
     const { signature } = await api<{ signature: string }>("/api/perps/register", "POST", { transaction: toBase64(signed) });
-    await connection.confirmTransaction(signature, "confirmed");
+    await confirmSignature(connection, signature);
     await api("/api/perps/confirm", "POST", { kind: "register", signature });
     return signature;
   }

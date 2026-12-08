@@ -64,12 +64,30 @@ export async function buildTx(connection: Connection, payer: PublicKey, ixs: Ser
 
 /** Builds, has the wallet sign, sends, and waits for confirmation. Returns the signature. */
 export async function signAndSend(connection: Connection, payer: PublicKey, signTransaction: SignTx, ixs: SerializedIx[]) {
-  const { tx, blockhash, lastValidBlockHeight } = await buildTx(connection, payer, ixs);
+  const { tx, lastValidBlockHeight } = await buildTx(connection, payer, ixs);
   const signed = await signTransaction(tx);
   const signature = await connection.sendRawTransaction(signed.serialize(), { skipPreflight: false, maxRetries: 3 });
-  const res = await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
-  if (res.value.err) throw new Error("Transaction failed on-chain.");
+  await confirmSignature(connection, signature, lastValidBlockHeight);
   return signature;
+}
+
+/**
+ * Waits for a signature to reach "confirmed" by polling over HTTP (no websocket, so it works
+ * through the /api/rpc proxy). Gives up once the blockhash has expired, or after ~90s.
+ */
+export async function confirmSignature(connection: Connection, signature: string, lastValidBlockHeight?: number) {
+  const deadline = Date.now() + 90_000;
+  for (let i = 0; Date.now() < deadline; i++) {
+    const { value } = await connection.getSignatureStatuses([signature], { searchTransactionHistory: i > 0 && i % 5 === 0 });
+    const st = value[0];
+    if (st?.err) throw new Error("Transaction failed on-chain.");
+    if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized")) return;
+    if (lastValidBlockHeight && i % 4 === 3 && (await connection.getBlockHeight("confirmed")) > lastValidBlockHeight) {
+      throw new Error("Transaction expired before it confirmed. Please try again.");
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  throw new Error("Couldn't confirm the transaction in time. Check your wallet history before retrying.");
 }
 
 export function toBase64(tx: VersionedTransaction) {
