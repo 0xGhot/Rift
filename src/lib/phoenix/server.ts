@@ -306,11 +306,16 @@ function sdk(): PhoenixClient {
   return sdkClient;
 }
 
+// Position slots in the cross-margin trader account. Rent scales with it: 32 (Phoenix's minimum)
+// locks ~0.0084 SOL, the default 128 locks ~0.0279 SOL. RIFT opens isolated positions, which live in
+// their own child accounts, so the parent never needs more than a handful of slots.
+const REGISTER_MAX_POSITIONS = 32;
+
 /** Step 1 of onboarding: register the trader account (Phoenix co-signs on submit). */
 export async function buildRegisterIxs(wallet: string): Promise<SerializedIx[]> {
   const body = await phoenixFetch<{ instructions: ApiIx[] }>("/v1/exchange/build-register-ixs", {
     method: "POST",
-    body: JSON.stringify({ traderAuthority: wallet, txFeePayer: wallet }),
+    body: JSON.stringify({ traderAuthority: wallet, txFeePayer: wallet, maxPositions: REGISTER_MAX_POSITIONS }),
   });
   return body.instructions.map(fromApiIx);
 }
@@ -322,6 +327,7 @@ export async function sendRegisterTx(wallet: string, base64Tx: string): Promise<
       transaction: base64Tx,
       traderAuthority: wallet,
       txFeePayer: wallet,
+      maxPositions: REGISTER_MAX_POSITIONS,
       traderPdaIndex: 0,
       traderSubaccountIndex: 0,
     }),

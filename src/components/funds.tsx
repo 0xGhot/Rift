@@ -54,8 +54,9 @@ export function usePhoenixActions() {
 }
 
 const MIN_SOL_FOR_FEES = 0.005;
-// Registering a Phoenix trader account locks ~0.0279 SOL as Solana account rent, once, plus fees.
-const PHOENIX_SETUP_SOL = 0.03;
+// Opening a Phoenix trader account (32 position slots) locks ~0.0084 SOL as Solana account rent,
+// once, plus fees. Each isolated position later uses a ~0.0021 SOL child account, reused once closed.
+const PHOENIX_SETUP_SOL = 0.009;
 
 /** Live SOL balance of the signed-in wallet (network fees are paid in SOL). */
 function useSolBalance() {
@@ -198,7 +199,7 @@ function Receive({ onNext }: { onNext: () => void }) {
             {data?.account && !data.account.registered && (
               <>
                 {" "}
-                To trade perps, make it <b className={lowSol ? "" : "text-text"}>about 0.035 SOL</b>: opening your Phoenix account locks about 0.028 SOL as Solana account rent, once.
+                To trade perps, make it <b className={lowSol ? "" : "text-text"}>about 0.015 SOL</b>: opening your Phoenix account locks about 0.0084 SOL as Solana account rent, once.
               </>
             )}
           </span>
@@ -336,7 +337,7 @@ function PhoenixTransfer({ mode, onDone }: { mode: "deposit" | "withdraw"; onDon
           <Fuel className="mt-0.5 size-4 shrink-0" />
           {needsSetup ? (
             <span>
-              Opening your Phoenix account locks about 0.028 SOL as Solana account rent, once. You need about {PHOENIX_SETUP_SOL} SOL in your wallet; you have {sol!.toFixed(4)}. Add about{" "}
+              Opening your Phoenix account locks about 0.0084 SOL as Solana account rent, once. You need about {PHOENIX_SETUP_SOL} SOL in your wallet; you have {sol!.toFixed(4)}. Add about{" "}
               {(Math.ceil((PHOENIX_SETUP_SOL - sol!) * 1000) / 1000).toFixed(3)} SOL to continue.
             </span>
           ) : (
