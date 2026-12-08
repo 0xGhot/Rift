@@ -125,15 +125,9 @@ export function CallTicket({ thesis, trade, symbol }: { thesis: Thesis | null; t
               {direction === "long" ? "Long" : "Short"}
             </Chip>
           </div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-[12px]">
-            {trade ? (
-              <span className="flex items-center gap-1 whitespace-nowrap text-rift" title="Verified on Phoenix">
-                <CheckCircle2 className="size-3.5" /> Verified
-              </span>
-            ) : (
-              <span className="whitespace-nowrap text-faint">Idea · unverified</span>
-            )}
-            <span className="whitespace-nowrap text-faint">· {open ? "Open" : trade?.status === "liquidated" ? "Liquidated" : "Closed"}</span>
+          <div className="mt-0.5 whitespace-nowrap text-[12px] text-faint">
+            {trade ? "" : "Idea · "}
+            {open ? "Open" : trade?.status === "liquidated" ? "Liquidated" : "Closed"}
           </div>
         </div>
         {trade ? (
