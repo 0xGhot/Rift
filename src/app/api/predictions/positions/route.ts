@@ -1,11 +1,10 @@
 import { json, route, requireUser } from "@/lib/server/http";
-import { getPositions, worldConfigured } from "@/lib/world/server";
+import { getPositions } from "@/lib/predictions/jupiter";
 import { sql } from "@/lib/server/db";
 import { syncPredictionStatuses } from "@/lib/server/predictions";
 
 export const GET = route(async () => {
   const user = await requireUser();
-  if (!worldConfigured()) return json({ configured: false, positions: [], participations: [] });
   const tickers = await sql<{ t: string }[]>`
     select distinct provider_market_id as t from predictions where user_id = ${user.id} and status in ('opinion', 'open', 'closed')`;
   await syncPredictionStatuses(tickers.map((r) => r.t));
@@ -15,5 +14,5 @@ export const GET = route(async () => {
           resolved_outcome, created_at, post_id
         from predictions where user_id = ${user.id} and tx_signature is not null order by created_at desc limit 100`,
   ]);
-  return json({ configured: true, positions, participations });
+  return json({ positions, participations });
 });

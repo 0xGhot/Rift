@@ -253,8 +253,8 @@ function RightRail() {
         )}
       </section>
       <p className="px-1 text-[11px] leading-relaxed text-faint">
-        Perps execute on Phoenix. Predictions on World. RIFT is non-custodial: you sign every transaction. Phoenix is not available in the
-        U.S. or sanctioned jurisdictions.
+        Perps execute on Phoenix. Predictions trade through Jupiter. RIFT is non-custodial: you sign every transaction. Phoenix is not
+        available in the U.S. or sanctioned jurisdictions; Jupiter predictions are not available in the U.S., South Korea or Australia.
       </p>
     </aside>
   );

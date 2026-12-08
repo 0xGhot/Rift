@@ -156,8 +156,8 @@ const usd = (micro: number | string | null | undefined) => {
 function status(m: RawMarket): PredictionStatus {
   if (m.status === "cancelled") return "cancelled";
   if (m.result === "yes" || m.result === "no") return "resolved";
-  if (m.status === "open" && m.closeTime * 1000 > Date.now()) return "open";
-  return "closed";
+  // Trust Jupiter's status, not closeTime: live sports markets keep trading past their listed close.
+  return m.status === "open" ? "open" : "closed";
 }
 
 function toMarket(m: RawMarket, e?: RawEvent | null): PredictionMarket {

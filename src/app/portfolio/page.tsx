@@ -10,12 +10,12 @@ import { ProbRing } from "@/components/post";
 import { useAuth, useSheets } from "@/components/providers";
 import { Button, Chip, Empty, ErrorState, MarketIcon, Segmented, Skeleton, Tabs, cx, useToast } from "@/components/ui";
 import { api } from "@/lib/client/api";
-import { signAndSend, friendlyTxError } from "@/lib/client/tx";
+import { signAndSend, friendlyTxError, fromBase64, toBase64 } from "@/lib/client/tx";
 import { useMarks } from "@/lib/client/hooks";
 import { estPnl, fmtPct, fmtPrice, fmtUsd, pnlColor, solscanTx, timeAgo } from "@/lib/format";
 import type { Trade } from "@/lib/types";
 import type { SerializedIx } from "@/lib/phoenix/types";
-import type { PredictionPosition } from "@/lib/world/types";
+import type { PredictionPosition } from "@/lib/predictions/types";
 
 type TabKey = "overview" | "positions" | "history" | "rewards";
 type TradeRow = Trade & { post_id: string | null; copied_from_post_id: string | null };
@@ -223,29 +223,65 @@ function Cell({ k, v }: { k: string; v: string }) {
 type Participation = { id: string; provider_market_id: string; market_title: string | null; selected_outcome: "yes" | "no"; participation_amount: number | null; avg_price: number | null; tx_signature: string; status: string; resolved_outcome: string | null; created_at: string; post_id: string | null };
 
 function PredictionPositions() {
-  const { data, error, isLoading } = useSWR<{ configured: boolean; positions: PredictionPosition[]; participations: Participation[] }>("/api/predictions/positions", { refreshInterval: 30_000 });
+  const { data, error, isLoading, mutate } = useSWR<{ positions: PredictionPosition[]; participations: Participation[] }>("/api/predictions/positions", { refreshInterval: 30_000 });
   const { openCompose, openPredict } = useSheets();
-  if (error) return <ErrorState message={(error as Error).message} />;
+  const { signTransaction } = useSolana();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+
+  /** Builds the sell or claim on the server, has the wallet sign it, then submits it for execution and on-chain verification. */
+  async function act(p: PredictionPosition, action: "sell" | "claim") {
+    if (!signTransaction) return toast({ tone: "error", text: "Connect your wallet first." });
+    setBusy(`${action}:${p.positionPubkey}`);
+    try {
+      const built = await api<{ transaction: string; context?: Record<string, unknown> | null }>(`/api/predictions/${action}`, "POST", { positionPubkey: p.positionPubkey });
+      const signed = await signTransaction(fromBase64(built.transaction));
+      const { signature } = await api<{ signature: string }>(`/api/predictions/${action}`, "POST", {
+        positionPubkey: p.positionPubkey,
+        signedTransaction: toBase64(signed),
+        ...(action === "sell" ? { context: built.context ?? null } : {}),
+      });
+      toast({ tone: "success", text: action === "sell" ? "Position sold" : `Claimed ${fmtUsd(p.payoutUsd)}`, href: solscanTx(signature), hrefLabel: "Tx" });
+      void mutate();
+    } catch (e) {
+      toast({ tone: "error", text: friendlyTxError(e) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (error) return <ErrorState message={(error as Error).message} onRetry={() => void mutate()} />;
   if (isLoading) return <div className="space-y-3 p-4"><Skeleton className="h-24" /></div>;
-  if (data && !data.configured) return <Empty title="Prediction markets are coming online" body="World prediction positions appear here once API access is enabled." />;
-  if (!data?.positions.length) return <Empty title="No prediction positions" body="Take a side on a World market from Explore." action={<Link href="/explore"><Button variant="primary">Explore predictions</Button></Link>} />;
+  if (!data?.positions.length) return <Empty title="No prediction positions" body="Take a side on a prediction market from Explore." action={<Link href="/explore"><Button variant="primary">Explore predictions</Button></Link>} />;
   return (
     <div className="space-y-3 p-4">
       {data.positions.map((p) => {
         const part = data.participations.find((x) => x.provider_market_id === p.marketTicker && x.selected_outcome === p.outcome);
+        const open = p.marketStatus === "open";
+        const won = p.marketResult != null && p.marketResult === p.outcome;
+        const lost = p.marketResult != null && !won;
+        const filling = p.shares === 0 && p.openOrders > 0;
         return (
-          <div key={`${p.marketTicker}-${p.outcome}`} className="rounded-3xl border border-line bg-surface p-4">
+          <div key={p.positionPubkey} className="rounded-3xl border border-line bg-surface p-4">
             <div className="flex items-center gap-3">
               <ProbRing value={p.markPrice} tone={p.outcome === "yes" ? "bull" : "bear"} size={48} />
               <div className="min-w-0 flex-1">
+                {p.eventTitle && <div className="truncate text-[12px] text-faint">{p.eventTitle}</div>}
                 <Link href={`/p/${encodeURIComponent(p.marketTicker)}`} className="line-clamp-2 font-semibold hover:underline">{p.title}</Link>
                 <div className="mt-0.5 text-[12px] text-faint">
-                  <span className={p.outcome === "yes" ? "font-bold text-bull" : "font-bold text-bear"}>{p.outcome.toUpperCase()}</span> · <span className="num">{p.shares.toFixed(2)}</span> shares @ <span className="num">{Math.round(p.avgPrice * 100)}¢</span>
+                  <span className={p.outcome === "yes" ? "font-bold text-bull" : "font-bold text-bear"}>{p.outcome.toUpperCase()}</span> ·{" "}
+                  {filling ? "Order filling…" : <><span className="num">{p.shares.toFixed(2)}</span> contracts @ <span className="num">{(p.avgPrice * 100).toFixed(1)}¢</span></>}
                 </div>
               </div>
               <div className="text-right">
-                <div className="num font-bold">{fmtUsd(p.valueUsd)}</div>
-                <div className={cx("num text-[12px]", pnlColor(p.pnlUsd))}>{fmtUsd(p.pnlUsd, { sign: true })}</div>
+                {won || lost ? (
+                  <Chip tone={won ? "bull" : "bear"}>{won ? (p.claimed ? `Paid ${fmtUsd(p.claimedUsd)}` : "Won") : "Lost"}</Chip>
+                ) : (
+                  <>
+                    <div className="num font-bold">{fmtUsd(p.valueUsd ?? p.costUsd)}</div>
+                    <div className={cx("num text-[12px]", pnlColor(p.pnlUsd))}>{p.pnlUsd != null ? fmtUsd(p.pnlUsd, { sign: true }) : open ? "" : "Awaiting result"}</div>
+                  </>
+                )}
               </div>
             </div>
             <div className="mt-3 flex gap-2">
@@ -254,12 +290,23 @@ function PredictionPositions() {
               ) : part?.post_id ? (
                 <Link href={`/post/${part.post_id}`} className="flex-1"><Button size="sm" variant="outline" className="w-full">View callout</Button></Link>
               ) : null}
-              <Button size="sm" variant={p.outcome === "yes" ? "bull" : "bear"} className="flex-1" onClick={() => openPredict({ ticker: p.marketTicker, outcome: p.outcome })}>Add more</Button>
+              {p.claimable ? (
+                <Button size="sm" variant="bull" className="flex-1" loading={busy === `claim:${p.positionPubkey}`} disabled={Boolean(busy)} onClick={() => void act(p, "claim")}>
+                  Claim {fmtUsd(p.payoutUsd)}
+                </Button>
+              ) : open && p.shares > 0 ? (
+                <>
+                  <Button size="sm" variant="outline" className="flex-1" loading={busy === `sell:${p.positionPubkey}`} disabled={Boolean(busy)} onClick={() => void act(p, "sell")}>
+                    Sell{p.sellPrice != null ? ` @ ${(p.sellPrice * 100).toFixed(0)}¢` : ""}
+                  </Button>
+                  <Button size="sm" variant={p.outcome === "yes" ? "bull" : "bear"} className="flex-1" onClick={() => openPredict({ ticker: p.marketTicker, outcome: p.outcome })}>Add more</Button>
+                </>
+              ) : null}
             </div>
           </div>
         );
       })}
-      <p className="text-[12px] text-faint">Selling and redemption happen on World. Resolution is provider-confirmed, never set by RIFT.</p>
+      <p className="text-[12px] text-faint">Positions are held in your wallet through Jupiter. Winning contracts pay $1 each; unclaimed winnings are paid out automatically within a day. Results come from the market&apos;s resolution source, never from RIFT.</p>
     </div>
   );
 }

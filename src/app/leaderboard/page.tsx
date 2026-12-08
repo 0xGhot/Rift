@@ -16,7 +16,7 @@ const METRIC_COPY: Record<Metric, string> = {
   pnl: "Realized PnL (after fees and funding) from positions RIFT verified on Phoenix and that closed in this window.",
   roi: "Realized PnL divided by collateral committed, for closed verified positions in this window.",
   winrate: "Share of closed verified positions that finished in profit.",
-  predictions: "Share of World prediction calls that resolved in the caller's favor. Resolution comes from World.",
+  predictions: "Share of prediction calls that resolved in the caller's favor. Results come from each market's resolution source, via Jupiter.",
 };
 
 export default function LeaderboardPage() {

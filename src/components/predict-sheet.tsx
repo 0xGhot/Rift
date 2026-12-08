@@ -9,9 +9,10 @@ import { Sheet, Button, cx, inputCls, useToast } from "./ui";
 import { api } from "@/lib/client/api";
 import { fromBase64, toBase64, friendlyTxError } from "@/lib/client/tx";
 import { fmtUsd, solscanTx } from "@/lib/format";
-import type { PredictionMarket } from "@/lib/world/types";
+import type { PredictionMarket, PredictionOrderBuild } from "@/lib/predictions/types";
 
-const CASH_MINT = "CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH";
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const MIN_ORDER = 5;
 
 export function PredictSheetHost() {
   const { predict, close } = useSheets();
@@ -22,14 +23,14 @@ export function PredictSheetHost() {
   );
 }
 
-function useCashBalance() {
+function useUsdcBalance() {
   const { connection, publicKey } = useSolana();
   const [bal, setBal] = useState<number | null>(null);
   useEffect(() => {
     if (!publicKey) return;
     let live = true;
     connection
-      .getParsedTokenAccountsByOwner(publicKey, { mint: new PublicKey(CASH_MINT) })
+      .getParsedTokenAccountsByOwner(publicKey, { mint: new PublicKey(USDC_MINT) })
       .then((r) => live && setBal(r.value.reduce((s, a) => s + Number(a.account.data.parsed?.info?.tokenAmount?.uiAmount ?? 0), 0)))
       .catch(() => live && setBal(null));
     return () => {
@@ -40,17 +41,17 @@ function useCashBalance() {
 }
 
 function PredictFlow({ req, onClose }: { req: PredictRequest; onClose: () => void }) {
-  const { data, error } = useSWR<{ configured: boolean; market?: PredictionMarket }>(`/api/predictions/${encodeURIComponent(req.ticker)}`);
+  const { data, error } = useSWR<{ market?: PredictionMarket }>(`/api/predictions/${encodeURIComponent(req.ticker)}`);
   const m = data?.market;
   const [outcome, setOutcome] = useState(req.outcome);
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const [quote, setQuote] = useState<{ transaction: string; outAmount: number; inAmount: number; priceImpactPct: number | null } | null>(null);
+  const [quote, setQuote] = useState<PredictionOrderBuild | null>(null);
   const [done, setDone] = useState<{ signature: string; participationId: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const { signTransaction } = useSolana();
   const { openCompose } = useSheets();
-  const cash = useCashBalance();
+  const usdc = useUsdcBalance();
   const toast = useToast();
 
   const n = Number(amount) || 0;
@@ -76,13 +77,14 @@ function PredictFlow({ req, onClose }: { req: PredictRequest; onClose: () => voi
     try {
       setBusy("Approve in your wallet…");
       const signed = await signTransaction(fromBase64(quote.transaction));
-      setBusy("Submitting to World and verifying…");
+      setBusy("Placing your order and verifying…");
       const res = await api<{ signature: string; participationId: string }>("/api/predictions/submit", "POST", {
         signedTransaction: toBase64(signed),
+        context: quote.context,
         ticker: req.ticker,
         outcome,
-        amount: n,
-        expectedShares: quote.outAmount,
+        amount: quote.costUsd || n,
+        avgPrice: quote.avgPrice,
       });
       setDone(res);
       toast({ tone: "success", text: "Prediction placed and verified", href: solscanTx(res.signature), hrefLabel: "Tx" });
@@ -93,16 +95,6 @@ function PredictFlow({ req, onClose }: { req: PredictRequest; onClose: () => voi
     }
   }
 
-  if (data && !data.configured) {
-    return (
-      <div className="p-6 text-center text-sm text-muted">
-        Prediction markets are not connected yet.
-        <div className="mt-4">
-          <Button onClick={onClose}>Close</Button>
-        </div>
-      </div>
-    );
-  }
   if (error) return <div className="p-6 text-center text-sm text-bear">{(error as Error).message}</div>;
 
   return (
@@ -129,6 +121,7 @@ function PredictFlow({ req, onClose }: { req: PredictRequest; onClose: () => voi
             <div className="text-lg font-bold">
               You bought {outcome === "yes" ? m?.yesLabel || "Yes" : m?.noLabel || "No"}
             </div>
+            <p className="mt-1 text-[13px] text-muted">Your order is on-chain. It fills in a few seconds and shows up in Portfolio.</p>
             <a href={solscanTx(done.signature)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[13px] text-muted hover:text-text">
               View transaction <ExternalLink className="size-3" />
             </a>
@@ -172,7 +165,7 @@ function PredictFlow({ req, onClose }: { req: PredictRequest; onClose: () => voi
             <div className="mb-2 flex justify-between text-[13px]">
               <span className="font-medium text-muted">Amount</span>
               <span className="text-faint">
-                CASH balance <span className="num text-text">{cash == null ? "—" : fmtUsd(cash)}</span>
+                USDC balance <span className="num text-text">{usdc == null ? "—" : fmtUsd(usdc)}</span>
               </span>
             </div>
             <div className="relative">
@@ -198,27 +191,33 @@ function PredictFlow({ req, onClose }: { req: PredictRequest; onClose: () => voi
           </div>
           <div className="space-y-2 rounded-2xl border border-line-soft p-4 text-[14px]">
             <div className="flex justify-between">
-              <span className="text-muted">Est. shares</span>
-              <span className="num font-semibold">{quote ? quote.outAmount.toFixed(2) : estShares ? estShares.toFixed(2) : "—"}</span>
+              <span className="text-muted">{quote ? "Contracts" : "Est. contracts"}</span>
+              <span className="num font-semibold">{quote ? quote.contracts.toFixed(2) : estShares ? estShares.toFixed(2) : "—"}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted">Pays if right</span>
-              <span className="num font-semibold text-bull">{quote ? fmtUsd(quote.outAmount) : estShares ? `≈ ${fmtUsd(estShares)}` : "—"}</span>
-            </div>
-            {quote?.priceImpactPct != null && (
+            {quote?.avgPrice != null && (
               <div className="flex justify-between">
-                <span className="text-muted">Price impact</span>
-                <span className="num">{(quote.priceImpactPct * 100).toFixed(2)}%</span>
+                <span className="text-muted">Avg. price</span>
+                <span className="num">{(quote.avgPrice * 100).toFixed(1)}¢</span>
               </div>
             )}
+            {quote && (
+              <div className="flex justify-between">
+                <span className="text-muted">Fees</span>
+                <span className="num">{fmtUsd(quote.feeUsd)}</span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-muted">Pays if right</span>
+              <span className="num font-semibold text-bull">{quote ? fmtUsd(quote.payoutUsd) : estShares ? `≈ ${fmtUsd(estShares)}` : "—"}</span>
+            </div>
           </div>
           {err && <p className="text-[13px] text-bear">{err}</p>}
           <p className="flex gap-2 text-[12px] text-faint">
-            <ShieldCheck className="size-4 shrink-0 text-rift" /> Settles in CASH on World. Resolution and payouts follow World&apos;s market rules.
+            <ShieldCheck className="size-4 shrink-0 text-rift" /> Paid in USDC through Jupiter on Solana; each winning contract pays $1. Not available in the US, South Korea or Australia.
           </p>
           {!quote ? (
-            <Button variant={outcome === "yes" ? "bull" : "bear"} size="lg" className="w-full" disabled={n < 1 || m?.status !== "open"} loading={Boolean(busy)} onClick={() => void getQuote()}>
-              {m && m.status !== "open" ? "Market not open" : busy ?? "Review"}
+            <Button variant={outcome === "yes" ? "bull" : "bear"} size="lg" className="w-full" disabled={n < MIN_ORDER || m?.status !== "open"} loading={Boolean(busy)} onClick={() => void getQuote()}>
+              {m && m.status !== "open" ? "Market not open" : n > 0 && n < MIN_ORDER ? `Minimum $${MIN_ORDER}` : busy ?? "Review"}
             </Button>
           ) : (
             <Button variant={outcome === "yes" ? "bull" : "bear"} size="lg" className="w-full" loading={Boolean(busy)} onClick={() => void confirm()}>
