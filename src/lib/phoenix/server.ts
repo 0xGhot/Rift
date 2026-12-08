@@ -54,6 +54,8 @@ type RawMarketConfig = {
   isolatedOnly: boolean;
   baseLotsDecimals: number;
   leverageTiers: { maxLeverage: number; maxSizeBaseLots: number }[];
+  /** Maintenance margin as a share of initial margin, in bps. */
+  riskFactors?: { maintenanceBps?: number } | null;
   metadata?: {
     name?: string | null;
     description?: string | null;
@@ -121,6 +123,8 @@ function toMarket(c: RawMarketConfig, s: RawStats | undefined): PerpMarket {
     status: c.marketStatus,
     afterHours: Boolean(c.commodityMetadata?.isAfterHours),
     maxLeverage,
+    // Initial margin is 1/maxLeverage of notional; maintenance is a fixed share of that.
+    maintenanceMarginRate: c.riskFactors?.maintenanceBps != null ? c.riskFactors.maintenanceBps / 10_000 / maxLeverage : null,
     isolatedOnly: c.isolatedOnly,
     takerFee: c.takerFee,
     makerFee: c.makerFee,
@@ -213,7 +217,7 @@ type RawTraderState = {
         portfolioValue?: RawAmount;
         positions?: Record<string, { liquidationPrice?: RawAmount; positionValue?: RawAmount }>;
       };
-      positions?: { symbol?: string; marketSymbol?: string; basePositionLots?: string; entryPriceUsd?: string }[];
+      positions?: { symbol?: string; marketSymbol?: string; basePositionLots?: string; entryPriceUsd?: string; entryPriceTicks?: string }[];
     }[];
   };
 };
@@ -390,9 +394,137 @@ export type OpenOrderBuild = {
 };
 
 /** Isolated-margin market order: moves collateral from the cross account into an isolated subaccount. */
+/**
+ * Isolated position liquidation price: where equity (margin + PnL) falls to maintenance margin.
+ * Long: P·(1 − m/N) / (1 − r). Short: P·(1 + m/N) / (1 + r).
+ */
+function estimateLiquidation(direction: "long" | "short", entry: number, margin: number, notional: number, mmRate: number | null) {
+  if (mmRate == null || !(notional > 0) || !(entry > 0)) return null;
+  const k = margin / notional;
+  const p = direction === "long" ? (entry * (1 - k)) / (1 - mmRate) : (entry * (1 + k)) / (1 + mmRate);
+  return p > 0 && Number.isFinite(p) ? p : null;
+}
+
 // How far past the trigger a TP/SL may fill. Stops get more room so they still close in fast moves.
 const TP_EXEC_SLIPPAGE = 0.01;
 const SL_EXEC_SLIPPAGE = 0.03;
+
+type Trigger = { side: "buy" | "sell"; orderKind: "ioc"; triggerPrice: number; executionPrice: number };
+
+/**
+ * Full-position TP/SL as Phoenix's greater/less triggers. Both close the position (sell a long, buy
+ * a short) and fire as IOC orders, so each carries the worst fill price allowed once triggered.
+ * For a long, take-profit is the greater trigger; for a short, the less one.
+ */
+function protectionTriggers(direction: "long" | "short", takeProfit: number | null, stopLoss: number | null) {
+  if (takeProfit == null && stopLoss == null) return null;
+  const long = direction === "long";
+  const side = long ? "sell" : "buy";
+  const make = (price: number, slip: number): Trigger => ({
+    side,
+    orderKind: "ioc",
+    triggerPrice: price,
+    executionPrice: Number((long ? price * (1 - slip) : price * (1 + slip)).toPrecision(8)),
+  });
+  const tp = takeProfit != null ? make(takeProfit, TP_EXEC_SLIPPAGE) : null;
+  const sl = stopLoss != null ? make(stopLoss, SL_EXEC_SLIPPAGE) : null;
+  return {
+    ...((long ? tp : sl) ? { greaterTrigger: (long ? tp : sl)! } : {}),
+    ...((long ? sl : tp) ? { lessTrigger: (long ? sl : tp)! } : {}),
+  };
+}
+
+type RawTrigger = { triggerPriceTicks?: string };
+type RawPositionRow = {
+  symbol?: string;
+  basePositionLots?: string;
+  entryPriceTicks?: string;
+  entryPriceUsd?: string;
+  conditionalTakeProfitTriggers?: { conditionalTakeProfitId: string; trigger: RawTrigger; status?: string }[];
+  conditionalStopLossTriggers?: { conditionalStopLossId: string; trigger: RawTrigger; status?: string }[];
+};
+
+export type PositionProtection = {
+  subaccountIndex: number;
+  takeProfit: number | null;
+  stopLoss: number | null;
+  /** Live conditional orders on the position, to cancel before placing new ones. */
+  existing: { index: number; direction: "greater_than" | "less_than" }[];
+};
+
+/** Reads a position's sub-account and its live TP/SL from Phoenix's trader state. */
+export async function getPositionProtection(wallet: string, symbol: string, direction: "long" | "short"): Promise<PositionProtection | null> {
+  const sym = normalizeSymbol(symbol);
+  const state = await phoenixFetch<RawTraderState>(`/v1/trader/state/${wallet}?traderPdaIndex=0`);
+  for (const sub of state.snapshot?.subaccounts || []) {
+    for (const row of (sub.positions || []) as RawPositionRow[]) {
+      if (normalizeSymbol(row.symbol || "") !== sym) continue;
+      const lots = Number(row.basePositionLots || 0);
+      if (!lots || (lots > 0) !== (direction === "long")) continue;
+      const usdPerTick = Number(row.entryPriceUsd) / Number(row.entryPriceTicks);
+      const price = (t: RawTrigger) => {
+        const v = Number(t.triggerPriceTicks) * usdPerTick;
+        return Number.isFinite(v) && v > 0 ? Number(v.toPrecision(10)) : null;
+      };
+      const live = (st?: string) => !st || !/cancel|execut|fill|expire/i.test(st);
+      const tps = (row.conditionalTakeProfitTriggers || []).filter((t) => live(t.status));
+      const sls = (row.conditionalStopLossTriggers || []).filter((t) => live(t.status));
+      const long = direction === "long";
+      const existing: PositionProtection["existing"] = [];
+      for (const t of tps) existing.push({ index: Number(t.conditionalTakeProfitId), direction: long ? "greater_than" : "less_than" });
+      for (const t of sls) existing.push({ index: Number(t.conditionalStopLossId), direction: long ? "less_than" : "greater_than" });
+      return {
+        subaccountIndex: sub.subaccountIndex,
+        takeProfit: tps[0] ? price(tps[0].trigger) : null,
+        stopLoss: sls[0] ? price(sls[0].trigger) : null,
+        existing,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Replaces a position's TP/SL in one transaction: cancels the live conditional orders, then places
+ * the new full-position triggers. Passing neither price just removes them.
+ */
+export async function buildSetProtection(
+  wallet: string,
+  symbol: string,
+  direction: "long" | "short",
+  takeProfit: number | null,
+  stopLoss: number | null,
+): Promise<SerializedIx[]> {
+  const sym = normalizeSymbol(symbol);
+  const pos = await getPositionProtection(wallet, sym, direction);
+  if (!pos) throw new HttpError(404, "Phoenix doesn't show this position as open.");
+  const base = { authority: wallet, traderPdaIndex: 0, traderSubaccountIndex: pos.subaccountIndex, isIsolated: pos.subaccountIndex > 0, symbol: sym };
+  const out: SerializedIx[] = [];
+  const seen = new Set<string>();
+  for (const c of pos.existing) {
+    const key = `${c.index}:${c.direction}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!Number.isInteger(c.index) || c.index < 1 || c.index > 191) {
+      throw new HttpError(409, "Couldn't read this position's current TP/SL. Manage it on Phoenix for now.");
+    }
+    const ixs = await phoenixFetch<ApiIx[] | { instructions: ApiIx[] }>("/v1/ix/cancel-conditional-order", {
+      method: "POST",
+      body: JSON.stringify({ ...base, conditionalOrderIndex: c.index, executionDirection: c.direction }),
+    });
+    out.push(...(Array.isArray(ixs) ? ixs : ixs.instructions).map(fromApiIx));
+  }
+  const protection = protectionTriggers(direction, takeProfit, stopLoss);
+  if (protection) {
+    const ixs = await phoenixFetch<ApiIx[] | { instructions: ApiIx[] }>("/v1/ix/place-position-conditional-order", {
+      method: "POST",
+      body: JSON.stringify({ ...base, sizePercent: 100, ...protection }),
+    });
+    out.push(...(Array.isArray(ixs) ? ixs : ixs.instructions).map(fromApiIx));
+  }
+  if (!out.length) throw new HttpError(400, "Nothing to change.");
+  return out;
+}
 
 export async function buildOpenOrder(input: OpenOrderInput): Promise<OpenOrderBuild> {
   const market = await getPerpMarket(input.symbol);
@@ -411,22 +543,7 @@ export async function buildOpenOrder(input: OpenOrderInput): Promise<OpenOrderBu
     const ok = input.direction === "long" ? input.stopLoss < market.markPrice : input.stopLoss > market.markPrice;
     if (!ok) throw new HttpError(400, "Stop-loss must be below the price for longs and above it for shorts.");
   }
-  // TP/SL fire as IOC orders, so Phoenix needs the worst fill price allowed once triggered, not just
-  // the trigger. Closing a long sells (fill at or above trigger×(1−s)); closing a short buys.
-  const exec = (trigger: number, slip: number) =>
-    Number((input.direction === "long" ? trigger * (1 - slip) : trigger * (1 + slip)).toPrecision(8));
-  const tpSl =
-    input.takeProfit != null || input.stopLoss != null
-      ? {
-          orderKind: "ioc",
-          ...(input.takeProfit != null
-            ? { takeProfitTriggerPrice: input.takeProfit, takeProfitExecutionPrice: exec(input.takeProfit, TP_EXEC_SLIPPAGE) }
-            : {}),
-          ...(input.stopLoss != null
-            ? { stopLossTriggerPrice: input.stopLoss, stopLossExecutionPrice: exec(input.stopLoss, SL_EXEC_SLIPPAGE) }
-            : {}),
-        }
-      : undefined;
+  const protection = protectionTriggers(input.direction, input.takeProfit ?? null, input.stopLoss ?? null);
 
   const body = await phoenixFetch<ApiIx[] | { instructions: ApiIx[]; estimatedLiquidationPriceUsd?: number | null }>(
     "/v1/ix/place-isolated-market-order-enhanced",
@@ -439,21 +556,25 @@ export async function buildOpenOrder(input: OpenOrderInput): Promise<OpenOrderBu
         quantity,
         transferAmount: Math.round(input.collateralUsd * 1_000_000),
         targetLeverage: input.leverage,
-        ...(tpSl ? { tpSl } : {}),
+        ...(protection ? { sizePercent: 100, ...protection } : {}),
         ...builderFields(),
       }),
     },
   );
   const ixs = Array.isArray(body) ? body : body.instructions;
-  const liq = Array.isArray(body) ? null : (body.estimatedLiquidationPriceUsd ?? null);
   const builderBps = serverEnv.phoenixBuilderAuthority() ? serverEnv.phoenixBuilderFeeBps() : 0;
+  const feeUsd = notionalUsd * market.takerFee + (notionalUsd * builderBps) / 10_000;
+  // Phoenix stopped returning its estimate; fall back to the isolated-margin formula.
+  const liq =
+    (Array.isArray(body) ? null : (body.estimatedLiquidationPriceUsd ?? null)) ??
+    estimateLiquidation(input.direction, market.markPrice, input.collateralUsd - feeUsd, notionalUsd, market.maintenanceMarginRate);
   return {
     instructions: ixs.map(fromApiIx),
     quantity,
     notionalUsd,
     markPrice: market.markPrice,
     estimatedLiquidationPrice: liq,
-    estimatedFeeUsd: notionalUsd * market.takerFee + (notionalUsd * builderBps) / 10_000,
+    estimatedFeeUsd: feeUsd,
   };
 }
 

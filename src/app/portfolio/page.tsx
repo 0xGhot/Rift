@@ -3,9 +3,10 @@ import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import { useSolana } from "@/components/wallet";
-import { ArrowDownToLine, ArrowUpFromLine, ExternalLink, Gift, Wallet } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ExternalLink, Gift, Pencil, Wallet } from "lucide-react";
 import { PageHeader, useAccount } from "@/components/shell";
 import { FundsSheet } from "@/components/funds";
+import { ProtectionSheet } from "@/components/tpsl-sheet";
 import { ProbRing } from "@/components/post";
 import { useAuth, useSheets } from "@/components/providers";
 import { Button, Chip, Empty, ErrorState, MarketIcon, Segmented, Skeleton, Tabs, cx, useToast } from "@/components/ui";
@@ -28,7 +29,7 @@ export default function PortfolioPage() {
     return (
       <>
         <PageHeader title="Portfolio" />
-        <Empty icon={<Wallet className="size-5" />} title="Your portfolio lives here" body="Connect a wallet to see your Phoenix account, positions, prediction calls and creator rewards." action={<Button variant="primary" onClick={openConnect}>Connect wallet</Button>} />
+        <Empty icon={<Wallet className="size-5" />} title="Your portfolio lives here" body="Connect to see your positions, balances and rewards." action={<Button variant="primary" onClick={openConnect}>Connect wallet</Button>} />
       </>
     );
   return (
@@ -65,9 +66,8 @@ function Overview({ onTab }: { onTab: (t: TabKey) => void }) {
   if (error) return <ErrorState message={(error as Error).message} />;
   return (
     <div className="space-y-4 p-4">
-      <div className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5">
-        <div className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-rift/20 blur-3xl" />
-        <div className="text-[13px] text-muted">Phoenix portfolio value</div>
+      <div className="rounded-3xl border border-line bg-surface p-5">
+        <div className="text-[13px] text-muted">Portfolio value</div>
         {isLoading ? <Skeleton className="mt-2 h-9 w-40" /> : <div className="num mt-1 text-[34px] font-bold leading-none">{fmtUsd(acct?.portfolioValue ?? 0)}</div>}
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
           <span className="text-muted">Collateral <span className="num font-semibold text-text">{fmtUsd(acct?.crossCollateral ?? 0)}</span></span>
@@ -78,17 +78,14 @@ function Overview({ onTab }: { onTab: (t: TabKey) => void }) {
           <Button variant="primary" onClick={() => setFunds(true)}><ArrowDownToLine className="size-4" /> Deposit</Button>
           <Button variant="outline" onClick={() => setFunds(true)} disabled={!acct?.registered}><ArrowUpFromLine className="size-4" /> Withdraw</Button>
         </div>
-        {acct && !acct.registered && <p className="mt-3 text-[12px] text-faint">Your first deposit activates your Phoenix trading account.</p>}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Stat label="Unrealized PnL (est.)" value={fmtUsd(unreal, { sign: true })} tone={pnlColor(unreal)} />
+        <Stat label="Unrealized PnL" value={fmtUsd(unreal, { sign: true })} tone={pnlColor(unreal)} />
         <Stat label="Realized PnL" value={fmtUsd(realized, { sign: true })} tone={pnlColor(realized)} />
         <Stat label="Open positions" value={String(open?.trades.length ?? "—")} onClick={() => onTab("positions")} />
         <Stat label="Win rate" value={hist?.trades.length ? fmtPct(wins / hist.trades.length) : "—"} onClick={() => onTab("history")} />
       </div>
-      <p className="text-[12px] leading-relaxed text-faint">
-        Positions are held in your own Phoenix account. RIFT never takes custody. Unrealized PnL is estimated from the live mark price; realized PnL comes from Phoenix after fees and funding.
-      </p>
+      <p className="text-center text-[12px] text-faint">Held in your own Phoenix account. RIFT never takes custody.</p>
       <FundsSheet open={funds} onClose={() => setFunds(false)} />
     </div>
   );
@@ -120,8 +117,11 @@ function PerpPositions() {
   const marks = useMarks();
   const { connection, publicKey, signTransaction } = useSolana();
   const { openCompose } = useSheets();
+  const { data: acctData } = useAccount();
+  const liqs = acctData?.account?.liquidationPrices ?? {};
   const toast = useToast();
   const [closing, setClosing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<TradeRow | null>(null);
 
   async function close(t: TradeRow) {
     if (!publicKey || !signTransaction) return toast({ tone: "error", text: "Connect your wallet to close." });
@@ -144,9 +144,9 @@ function PerpPositions() {
   if (!data) return null;
   return (
     <div className="space-y-3 p-4">
-      {data.providerError && <div className="rounded-2xl border border-warn/30 bg-warn/10 p-3 text-[13px] text-warn">Phoenix is slow to respond, so positions may be stale. {data.providerError}</div>}
+      {data.providerError && <div className="rounded-2xl border border-line bg-surface p-3 text-[13px] text-warn">Phoenix is slow to respond. Positions may be a little stale.</div>}
       {!data.trades.length && !data.external.length && (
-        <Empty title="No open positions" body="Open a trade from any market, or copy a verified play from the feed." action={<Link href="/explore"><Button variant="primary">Browse markets</Button></Link>} />
+        <Empty title="No open positions" body="Open a trade or copy a play from the feed." action={<Link href="/explore"><Button variant="primary">Browse markets</Button></Link>} />
       )}
       {data.trades.map((t) => {
         const mark = marks[t.market_id];
@@ -166,15 +166,27 @@ function PerpPositions() {
               </div>
               <div className="text-right">
                 <div className={cx("num text-lg font-bold", pnlColor(pnl))}>{fmtUsd(pnl, { sign: true })}</div>
-                <div className={cx("num text-[12px]", pnlColor(roe))}>{fmtPct(roe, { sign: true })} est.</div>
+                <div className={cx("num text-[12px]", pnlColor(roe))}>{fmtPct(roe, { sign: true })}</div>
               </div>
             </div>
             <div className="grid grid-cols-4 gap-2 border-t border-dashed border-line px-4 py-3 text-[12px]">
               <Cell k="Size" v={fmtUsd(t.position_size, { compact: true })} />
               <Cell k="Entry" v={fmtPrice(t.entry_price)} />
               <Cell k="Mark" v={fmtPrice(mark)} />
-              <Cell k="TP / SL" v={`${t.take_profit ? fmtPrice(t.take_profit) : "—"} / ${t.stop_loss ? fmtPrice(t.stop_loss) : "—"}`} />
+              <Cell k="Liq." v={fmtPrice(liqs[t.market_id])} />
             </div>
+            <button
+              onClick={() => setEditing(t)}
+              className="mx-4 mb-3 flex w-[calc(100%-2rem)] items-center gap-3 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-left text-[13px] transition hover:bg-surface-3"
+            >
+              <span className="text-faint">TP</span>
+              <span className={cx("num font-semibold", t.take_profit ? "text-bull" : "text-faint")}>{t.take_profit ? fmtPrice(t.take_profit) : "Off"}</span>
+              <span className="text-faint">SL</span>
+              <span className={cx("num font-semibold", t.stop_loss ? "text-bear" : "text-faint")}>{t.stop_loss ? fmtPrice(t.stop_loss) : "Off"}</span>
+              <span className="ml-auto flex items-center gap-1 font-semibold text-rift">
+                <Pencil className="size-3.5" /> Edit
+              </span>
+            </button>
             <div className="flex gap-2 px-4 pb-4">
               {!t.post_id && (
                 <Button size="sm" variant="outline" className="flex-1" onClick={() => openCompose({ kind: "position", tradeId: t.id, symbol: t.market_id })}>
@@ -187,16 +199,26 @@ function PerpPositions() {
                 </Link>
               )}
               <Button size="sm" variant="danger" className="flex-1" loading={closing === t.id} onClick={() => void close(t)}>
-                Close position
+                Close
               </Button>
             </div>
           </div>
         );
       })}
+      <ProtectionSheet
+        trade={editing}
+        mark={editing ? marks[editing.market_id] : null}
+        liquidation={editing ? liqs[editing.market_id] : null}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          void mutate();
+        }}
+      />
       {data.external.length > 0 && (
         <div className="rounded-3xl border border-line-soft bg-surface p-4">
           <div className="text-sm font-semibold">Opened outside RIFT</div>
-          <p className="mt-1 text-[12px] text-faint">These Phoenix positions weren’t opened through RIFT, so they aren’t verified plays. Manage them on Phoenix.</p>
+          <p className="mt-1 text-[12px] text-faint">Not verified on RIFT. Manage these on Phoenix.</p>
           <div className="mt-3 divide-y divide-line-soft">
             {data.external.map((p) => (
               <div key={p.positionId} className="flex items-center justify-between py-2 text-[13px]">
@@ -286,7 +308,7 @@ function PredictionPositions() {
             </div>
             <div className="mt-3 flex gap-2">
               {part && !part.post_id ? (
-                <Button size="sm" variant="outline" className="flex-1" onClick={() => openCompose({ kind: "prediction", predictionTicker: p.marketTicker, predictionOutcome: p.outcome, participationId: part.id })}>Share your call</Button>
+                <Button size="sm" variant="outline" className="flex-1" onClick={() => openCompose({ kind: "prediction", predictionTicker: p.marketTicker, predictionOutcome: p.outcome, participationId: part.id })}>Share as play</Button>
               ) : part?.post_id ? (
                 <Link href={`/post/${part.post_id}`} className="flex-1"><Button size="sm" variant="outline" className="w-full">View play</Button></Link>
               ) : null}
@@ -306,7 +328,7 @@ function PredictionPositions() {
           </div>
         );
       })}
-      <p className="text-[12px] text-faint">Positions are held in your wallet through Jupiter. Winning contracts pay $1 each; unclaimed winnings are paid out automatically within a day. Results come from the market&apos;s resolution source, never from RIFT.</p>
+      <p className="text-[12px] text-faint">Held in your wallet via Jupiter. Winning contracts pay $1 each.</p>
     </div>
   );
 }
@@ -315,7 +337,7 @@ function History() {
   const { data, error, isLoading } = useSWR<{ trades: TradeRow[] }>("/api/perps/positions?scope=history");
   if (error) return <ErrorState message={(error as Error).message} />;
   if (isLoading) return <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-16" />)}</div>;
-  if (!data?.trades.length) return <Empty title="No closed trades yet" body="Closed and liquidated positions land here with realized PnL from Phoenix." />;
+  if (!data?.trades.length) return <Empty title="No closed trades yet" body="Closed positions show up here with their PnL." />;
   return (
     <div className="divide-y divide-line-soft">
       {data.trades.map((t) => {
@@ -364,7 +386,7 @@ function Rewards() {
   const { summary, history, program } = data;
   return (
     <div className="space-y-4 p-4">
-      <div className="rounded-3xl border border-rift/25 bg-gradient-to-br from-rift/15 to-transparent p-5">
+      <div className="rounded-3xl border border-line bg-surface p-5">
         <div className="flex items-center gap-2 text-[13px] text-muted"><Gift className="size-4 text-rift" /> Creator rewards</div>
         <div className="num mt-1 text-[32px] font-bold">{fmtUsd(summary.total)}</div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-[12px]">
@@ -375,9 +397,9 @@ function Rewards() {
       </div>
       <div className="rounded-2xl border border-line-soft bg-surface p-4 text-[13px] leading-relaxed text-muted">
         {program.active ? (
-          <>When someone copies your play and the trade executes on Phoenix, you earn <b className="text-text">{Math.round(program.creatorRate * 100)}%</b> of the RIFT builder fee ({program.builderFeeBps} bps of notional) on that trade. Rewards start <b className="text-text">pending</b>, then become claimable and are paid on-chain. Self-copies never count.</>
+          <>Earn <b className="text-text">{Math.round(program.creatorRate * 100)}%</b> of RIFT&apos;s fee whenever someone copies your play. Paid on-chain.</>
         ) : (
-          <>The creator reward program activates when RIFT’s Phoenix builder code goes live. Copies of your verified plays are already tracked, so nothing is lost.</>
+          <>Rewards start once RIFT&apos;s builder code is live. Copies are already being tracked.</>
         )}
       </div>
       {history.length ? (
@@ -385,7 +407,7 @@ function Rewards() {
           {history.map((r) => (
             <div key={r.id} className="flex items-center justify-between px-4 py-3 text-[13px]">
               <div>
-                <div className="font-semibold">@{r.follower} copied {r.post_id ? <Link href={`/post/${r.post_id}`} className="text-rift hover:underline">your call</Link> : "your call"}</div>
+                <div className="font-semibold">@{r.follower} copied {r.post_id ? <Link href={`/post/${r.post_id}`} className="text-rift hover:underline">your play</Link> : "your play"}</div>
                 <div className="text-[12px] text-faint">{timeAgo(r.created_at)} · fee <span className="num">{fmtUsd(r.eligible_platform_fee, { decimals: 4 })}</span></div>
               </div>
               <div className="text-right">
@@ -396,7 +418,7 @@ function Rewards() {
           ))}
         </div>
       ) : (
-        <Empty title="No rewards yet" body="Post verified plays. When followers copy them, rewards accrue here." />
+        <Empty title="No rewards yet" body="Post verified plays. Copies earn you rewards." />
       )}
     </div>
   );

@@ -15,6 +15,8 @@ export type PerpMarket = {
   status: string;
   afterHours: boolean;
   maxLeverage: number;
+  /** Maintenance margin as a share of notional, when Phoenix publishes it. */
+  maintenanceMarginRate: number | null;
   isolatedOnly: boolean;
   takerFee: number;
   makerFee: number;

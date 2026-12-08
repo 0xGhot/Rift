@@ -15,10 +15,10 @@ RIFT is a social trading app on Solana. Traders post plays, back them with real 
 | **Feed** | Plays, Following and Best tabs. Filter by market type, direction and status. Infinite scroll, with a live "N new plays" pill. |
 | **Plays** | Four kinds: opinion, trade idea, verified position and prediction call. A trade idea is checked against the live Phoenix mark before it is accepted. A published thesis can't be edited; target, stop, notes and close are appended as timestamped updates. |
 | **Call ticket** | Every idea or position shows a stop → entry → target track with the live mark on it. It also shows estimated PnL, or the move since the call. Closed ideas are frozen at the mark when the author closed them. |
-| **Copy trading** | **Copy** opens the trade sheet prefilled with the caller's direction, leverage and TP/SL. The flow steps through register → deposit → sign → verify. A copy is attributed to its source callout. |
-| **Market pages** | Live Phoenix price, funding, open interest and volume. Includes the Rift meter (how RIFT traders are positioned), area and candle charts, an overlay of RIFT traders' entry/TP/SL levels and callout pins, price alerts and a watchlist. |
+| **Copy trading** | **Copy** opens the trade sheet prefilled with the caller's direction, leverage and TP/SL. The flow steps through register → deposit → sign → verify. A copy is attributed to its source play. |
+| **Market pages** | Live Phoenix price, funding, open interest and volume. Includes the Rift meter (how RIFT traders are positioned), area and candle charts, an overlay of RIFT traders' entry/TP/SL levels and play pins, price alerts and a watchlist. |
 | **Predictions** | Trending Jupiter events by category, a probability chart, a "RIFT vs. market" split, rules, and a Yes/No buy flow. Orders are built by Jupiter, signed in the user's wallet, executed through Jupiter and verified on-chain. Positions can be sold before the market closes, and winning positions claimed after it resolves. |
-| **Portfolio** | Phoenix account value, deposit and withdraw, open positions with close, history with realized PnL, prediction positions, and creator rewards. |
+| **Portfolio** | Phoenix account value, deposit and withdraw, open positions with liquidation price, editable TP/SL and close, history with realized PnL, prediction positions, and creator rewards. |
 | **Leaderboard** | Realized PnL, return on capital, win rate and prediction accuracy over 24h, 7D, 30D or all time. Only trades verified on Phoenix and prediction results reported by Jupiter count. |
 | **Profiles** | Verified track record, follow, and tabs for plays, open, closed and predictions. |
 | **Social** | Likes, reposts, threaded replies, views, reports and notifications. |
