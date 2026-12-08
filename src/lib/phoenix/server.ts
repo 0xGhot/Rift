@@ -186,17 +186,32 @@ export async function getCandles(symbol: string, timeframe: Timeframe, startMs: 
 // Trader account + positions
 // --------------------------------------------------------------------------
 
+/** Phoenix amounts arrive as plain numbers/strings or as `{ value, decimals, ui }` objects. */
+type RawAmount = string | number | { value?: number | string; decimals?: number; ui?: string } | null | undefined;
+
+/** Reads any Phoenix amount shape as a number (NaN when absent or unreadable). */
+function amt(v: RawAmount): number {
+  if (v == null) return NaN;
+  if (typeof v === "number") return v;
+  if (typeof v === "string") return Number(v);
+  if (v.ui != null) return Number(v.ui);
+  if (v.value != null) return Number(v.value) / 10 ** (v.decimals ?? 0);
+  return NaN;
+}
+const firstFinite = (...xs: number[]) => xs.find((x) => Number.isFinite(x)) ?? 0;
+
 type RawTraderState = {
   snapshot: {
     subaccounts: {
       subaccountIndex: number;
+      /** Quote atoms (1e6 = $1). */
       collateral: string;
       margin?: {
-        effectiveCollateral?: string;
-        withdrawableQuoteCollateral?: string;
-        unrealizedPnl?: string;
-        portfolioValue?: string;
-        positions?: Record<string, { liquidationPrice?: string; positionValue?: string }>;
+        effectiveCollateral?: RawAmount;
+        withdrawableQuoteCollateral?: RawAmount;
+        unrealizedPnl?: RawAmount;
+        portfolioValue?: RawAmount;
+        positions?: Record<string, { liquidationPrice?: RawAmount; positionValue?: RawAmount }>;
       };
       positions?: { symbol?: string; marketSymbol?: string; basePositionLots?: string; entryPriceUsd?: string }[];
     }[];
@@ -214,14 +229,15 @@ export async function getTraderAccount(wallet: string): Promise<TraderAccountSta
   const liquidationPrices: Record<string, number> = {};
   for (const s of subs) {
     const m = s.margin || {};
-    portfolioValue += Number(m.portfolioValue ?? s.collateral ?? 0);
-    unrealizedPnl += Number(m.unrealizedPnl ?? 0);
+    const raw = Number(s.collateral) / 1e6;
+    portfolioValue += firstFinite(amt(m.portfolioValue), raw);
+    unrealizedPnl += firstFinite(amt(m.unrealizedPnl));
     if (s.subaccountIndex === 0) {
-      collateral = Number(m.effectiveCollateral ?? s.collateral ?? 0);
-      withdrawable = Number(m.withdrawableQuoteCollateral ?? 0);
+      collateral = firstFinite(amt(m.effectiveCollateral), raw);
+      withdrawable = firstFinite(amt(m.withdrawableQuoteCollateral));
     }
     for (const [sym, p] of Object.entries(m.positions || {})) {
-      const lp = Number(p.liquidationPrice);
+      const lp = amt(p.liquidationPrice);
       if (Number.isFinite(lp) && lp > 0) liquidationPrices[sym] = lp;
     }
   }
