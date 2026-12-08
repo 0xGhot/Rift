@@ -148,7 +148,6 @@ function AuthProvider({ children }: { children: ReactNode }) {
         open={connectOpen}
         busy={busy}
         connected={bridge.connected}
-        solflareIcon={bridge.solflareIcon}
         solflareInstalled={bridge.solflareInstalled}
         onChoose={(m) => void choose(m)}
         onContinue={(a) => void signInWith(a)}
@@ -188,7 +187,6 @@ function ConnectSheet(props: {
   open: boolean;
   busy: string | null;
   connected: WalletInfo[];
-  solflareIcon: string | null;
   solflareInstalled: boolean;
   onChoose: (m: ConnectMethod) => void;
   onContinue: (address: string) => void;
@@ -208,7 +206,6 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function ConnectCard({
   busy,
   connected,
-  solflareIcon,
   solflareInstalled,
   onChoose,
   onContinue,
@@ -366,12 +363,9 @@ function ConnectCard({
           onClick={() => onChoose("solflare")}
           disabled={disabled}
           icon={
-            solflareIcon ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={solflareIcon} alt="" className="size-9 rounded-xl" />
-            ) : (
-              <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#ffd23f] to-[#fc7c3d] text-base font-black text-black">S</span>
-            )
+            // Bundled official mark, so it shows even when the extension isn't installed.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/wallets/solflare.svg" alt="" className="size-9 rounded-xl" />
           }
           title={
             <>

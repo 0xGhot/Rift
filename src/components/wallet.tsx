@@ -46,8 +46,6 @@ type Bridge = {
   ready: boolean;
   /** Wallets connected right now (external and embedded). */
   connected: WalletInfo[];
-  /** Icon of Solflare's extension when installed, for the connect sheet. */
-  solflareIcon: string | null;
   solflareInstalled: boolean;
   /** Opens Privy for the chosen method. Resolves with the wallet address, or null if the user backed out. */
   connect: (method: ConnectMethod) => Promise<string | null>;
@@ -67,7 +65,6 @@ const OFFLINE: Bridge = {
   configured: false,
   ready: true,
   connected: [],
-  solflareIcon: null,
   solflareInstalled: false,
   connect: notConfigured,
   sendEmailCode: notConfigured,
@@ -149,7 +146,6 @@ function PrivyBridge({ children }: { children: ReactNode }) {
         icon: embedded.has(w.address) ? null : (w.standardWallet.icon ?? null),
         embedded: embedded.has(w.address),
       })),
-      solflareIcon: solflare?.icon ?? null,
       solflareInstalled: Boolean(solflare),
       connect: (method) => {
         settle(null); // a newer request replaces any abandoned one
