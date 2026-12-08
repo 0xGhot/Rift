@@ -390,6 +390,10 @@ export type OpenOrderBuild = {
 };
 
 /** Isolated-margin market order: moves collateral from the cross account into an isolated subaccount. */
+// How far past the trigger a TP/SL may fill. Stops get more room so they still close in fast moves.
+const TP_EXEC_SLIPPAGE = 0.01;
+const SL_EXEC_SLIPPAGE = 0.03;
+
 export async function buildOpenOrder(input: OpenOrderInput): Promise<OpenOrderBuild> {
   const market = await getPerpMarket(input.symbol);
   if (market.status !== "active") throw new HttpError(400, `${market.symbol} is not accepting market orders right now.`);
@@ -407,12 +411,20 @@ export async function buildOpenOrder(input: OpenOrderInput): Promise<OpenOrderBu
     const ok = input.direction === "long" ? input.stopLoss < market.markPrice : input.stopLoss > market.markPrice;
     if (!ok) throw new HttpError(400, "Stop-loss must be below the price for longs and above it for shorts.");
   }
+  // TP/SL fire as IOC orders, so Phoenix needs the worst fill price allowed once triggered, not just
+  // the trigger. Closing a long sells (fill at or above trigger×(1−s)); closing a short buys.
+  const exec = (trigger: number, slip: number) =>
+    Number((input.direction === "long" ? trigger * (1 - slip) : trigger * (1 + slip)).toPrecision(8));
   const tpSl =
     input.takeProfit != null || input.stopLoss != null
       ? {
           orderKind: "ioc",
-          ...(input.takeProfit != null ? { takeProfitTriggerPrice: input.takeProfit } : {}),
-          ...(input.stopLoss != null ? { stopLossTriggerPrice: input.stopLoss } : {}),
+          ...(input.takeProfit != null
+            ? { takeProfitTriggerPrice: input.takeProfit, takeProfitExecutionPrice: exec(input.takeProfit, TP_EXEC_SLIPPAGE) }
+            : {}),
+          ...(input.stopLoss != null
+            ? { stopLossTriggerPrice: input.stopLoss, stopLossExecutionPrice: exec(input.stopLoss, SL_EXEC_SLIPPAGE) }
+            : {}),
         }
       : undefined;
 
